@@ -16,26 +16,23 @@ internal static class SystemStartupTest
             await instance.StartAll();
             await instance.Verify();
             var first=instance.RunningServices();
-            foreach(var name in new[]{"Cysa.Evaluaciones.Api","Cysa.Decisiones.Api","Cysa.Web.Api","Operacion S2"})
-                if(!first.ContainsKey(name))throw new Exception("Servicio no iniciado: "+name);
+            if(!first.ContainsKey("Operacion S2"))throw new Exception("Operación S2 no inició.");
             if (instance.ControllerIdle && first.ContainsKey("Controlador S2"))
                 throw new Exception("El controlador generó estados antes de cargar datos de práctica.");
             using var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false});
             var panel=await client.GetStringAsync(instance.PanelUrl);
             if(!panel.Contains("data-tab=\"configuraciones\"") || !panel.Contains("data-tab=\"planes\"") || panel.Contains("Swagger (Web III)"))
                 throw new Exception("El panel de Proyecto de Sistemas no integra sus módulos.");
-            if(!(await client.GetStringAsync(instance.WebUrl+"/demo")).Contains("Laboratorio Web III"))
-                throw new Exception("Falta la interfaz separada de Web III.");
-            foreach(var (url,module) in new[]{(instance.WebUrl+"/proyecto","configuraciones"),(instance.OperationUrl+"/","planes")})
+            foreach(var (url,module) in new[]{(instance.OperationUrl+"/proyecto","configuraciones"),(instance.OperationUrl+"/","planes")})
             {
                 using var response=await client.GetAsync(url);
                 if((int)response.StatusCode is <300 or >=400 || response.Headers.Location?.AbsoluteUri!=instance.PanelUrl+"/?modulo="+module+"&volver=1")
                     throw new Exception("La entrada anterior no dirige a su módulo del panel: "+url);
             }
             using var config=JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(instance.Repo,"panel/config.json")));
-            if(config.RootElement.GetProperty("webApiBase").GetString()!=instance.WebUrl || config.RootElement.GetProperty("operacionBase").GetString()!=instance.OperationUrl)
+            if(config.RootElement.GetProperty("operacionBase").GetString()!=instance.OperationUrl)
                 throw new Exception("Los botones no apuntan a los servicios iniciados");
-            foreach(var (url,method) in new[]{(instance.WebUrl+"/api/proyecto/configuraciones","POST"),(instance.OperationUrl+"/api/operacion/planes","GET")})
+            foreach(var (url,method) in new[]{(instance.OperationUrl+"/api/proyecto/configuraciones","POST"),(instance.OperationUrl+"/api/operacion/planes","GET")})
             {
                 using var request=new HttpRequestMessage(HttpMethod.Options,url);
                 request.Headers.Add("Origin",instance.PanelUrl);
@@ -46,8 +43,6 @@ internal static class SystemStartupTest
                     || !origins.Contains(instance.PanelUrl))
                     throw new Exception("El navegador no puede acceder al módulo desde el panel: "+url);
             }
-            using var swagger=await client.GetAsync(instance.WebUrl+"/swagger/index.html");
-            swagger.EnsureSuccessStatusCode();
             await instance.StartAll();
             var second=instance.RunningServices();
             if(first.Count!=second.Count || first.Any(p=>!second.TryGetValue(p.Key,out var id) || id!=p.Value))
@@ -55,7 +50,7 @@ internal static class SystemStartupTest
             if(!secrets.SequenceEqual(SHA256.HashData(File.ReadAllBytes(Path.Combine(instance.Repo,"infra/.env")))))
                 throw new Exception("Cambió la configuración privada");
             await instance.StopAll();
-            if(instance.RunningServices().Count!=0 || new[]{instance.Ports.Evaluation,instance.Ports.Decision,instance.Ports.Web,instance.Ports.Operation}
+            if(instance.RunningServices().Count!=0 || new[]{instance.Ports.Operation}
                     .Any(port=>!Instance.IsFree(port)))
                 throw new Exception("No se cerraron los servicios propios");
             await File.WriteAllTextAsync(report,"PASS: arranque completo, enlaces correctos, segundo arranque sin duplicados, configuración privada conservada y cierre conjunto sin procesos propios restantes.");

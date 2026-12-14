@@ -1,4 +1,4 @@
-"""Reemplaza las cinco propuestas sintéticas del banco local para practicar autorización."""
+"""Reemplaza las cinco propuestas sintÃ©ticas del banco local para practicar autorizaciÃ³n."""
 
 import argparse
 import csv
@@ -22,9 +22,14 @@ from operacion.sqlserver import configuracion_aprobada
 
 
 def configurar(install):
-    settings = install / 'webiii-sql.json'
+    settings = install / 'sql-server.json'
+    if not settings.exists():
+        settings = install / 'webiii-sql.json'
     server = json.loads(settings.read_text(encoding='utf-8-sig'))['Instancia'] if settings.exists() else 'localhost'
-    os.environ.update(CYSA_SQL_DATABASE='CYSA_Control_S2', CYSA_SQL_SERVER=server)
+    os.environ.setdefault('CYSA_SQL_DATABASE', 'CYSA_Control_S2')
+    os.environ.setdefault('CYSA_SQL_SERVER', server)
+    if (install / 'proyecto-datos-aislados').exists():
+        os.environ.setdefault('CYSA_CONFIG_SOURCE', 'CYSA_Proyecto')
 
 
 def conteos(profile, start):
@@ -54,10 +59,10 @@ def main():
     parser.add_argument('--instalacion', type=Path, default=default_install,
                         help='Carpeta de datos del lanzador que contiene workspace')
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--eliminar', action='store_true', help='Retira las propuestas de práctica')
-    mode.add_argument('--solo-validar', action='store_true', help='Evalúa en SUMO sin guardar planes')
+    mode.add_argument('--eliminar', action='store_true', help='Retira las propuestas de prÃ¡ctica')
+    mode.add_argument('--solo-validar', action='store_true', help='EvalÃºa en SUMO sin guardar planes')
     parser.add_argument('--conservar-vigentes', action='store_true',
-                        help='Conserva un lote idéntico, pendiente y con tiempo para decidir')
+                        help='Conserva un lote idÃ©ntico, pendiente y con tiempo para decidir')
     options = parser.parse_args()
     try:
         if not options.solo_validar:
@@ -66,7 +71,7 @@ def main():
             store = Almacen()
             store.ready()
             store.eliminar_ejemplos()
-            print('Propuestas de práctica retiradas.')
+            print('Propuestas de prÃ¡ctica retiradas.')
             return
         with DATOS.open(encoding='utf-8', newline='') as file:
             profiles = list(csv.DictReader(file))
@@ -84,7 +89,7 @@ def main():
             plan['plan_id'] = f'EJEMPLO_{number}_{ident.hex}'
             validation = evaluar(rows, plan)
             if not validation['aprobada']:
-                raise ValueError(f"{profile['caso']} quedó fuera de los umbrales de SUMO: {validation['motivos']}")
+                raise ValueError(f"{profile['caso']} quedÃ³ fuera de los umbrales de SUMO: {validation['motivos']}")
             print(f"{profile['caso']}: mejora simulada {validation['mejora_porcentaje']:.2f} %", flush=True)
             origin = dict(caso=profile['caso'], desde=start.isoformat(), hasta=end.isoformat(),
                           autos_por_acceso={access: int(profile[access]) for access in ACCESOS},
@@ -93,7 +98,7 @@ def main():
         if options.solo_validar:
             return
         changed = store.reemplazar_ejemplos(prepared, conservar_vigentes=options.conservar_vigentes)
-        print('Se cargaron cinco propuestas de práctica validadas.' if changed else
+        print('Se cargaron cinco propuestas de prÃ¡ctica validadas.' if changed else
               'Se conservaron las cinco propuestas vigentes, con sus identificadores.', flush=True)
     except (KeyError, OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f'No se pudieron preparar los casos: {error}\n')

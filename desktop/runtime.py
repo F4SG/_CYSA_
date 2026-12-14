@@ -160,40 +160,6 @@ def verify(args):
         else:
             raise RuntimeError('El conteo de prueba no llegó desde MQTT a la API')
         print('PASS: MQTT/TLS → consumidor → PostgreSQL → API (conteo sintético)')
-        for base in (args.evaluation, args.decision):
-            response = client.get(base + '/health')
-            assert response.json()['status'] == 'ok' and response.json()['soloPrueba'] is True
-            assert client.get(base + '/swagger/v1/swagger.json').status_code == 200
-        print('PASS: ambas APIs .NET y Swagger. No se valida precisión en tráfico real.')
-
-
-def demo_test(args):
-    import httpx
-    tokens = json.loads((ROOT / 'dotnet/runtime/tokens.json').read_text())
-    with httpx.Client(timeout=20, trust_env=False) as client:
-        plan = 'LAUNCHER_' + uuid4().hex[:12]
-        body = dict(planId=plan, version=1, interseccionId='DEMO_INT_01', planBaseId='FIJO', escenario='Prueba del lanzador', origen='demo',
-                    accesos=[dict(id='N', demoraBaseSegundos=40, demoraCandidataSegundos=48, longitudCruceMetros=18)],
-                    fases=[dict(id='P1', accesos=['N'], tiempoPeatonalSegundos=25)])
-        headers = {'Authorization': 'Bearer ' + tokens['evaluador']}
-        response = client.post(args.evaluation + '/api/evaluaciones', json=body, headers=headers)
-        assert response.status_code == 201 and response.json()['aprobada'] is False, 'Rechazo del aumento del 20 %'
-        body['version'] = 2
-        body['accesos'][0]['demoraCandidataSegundos'] = 42
-        response = client.post(args.evaluation + '/api/evaluaciones', json=body, headers=headers)
-        assert response.status_code == 201 and response.json()['aprobada'] is True, 'Aprobación del escenario'
-        decision = dict(solicitudId=str(uuid4()), evaluacionId=response.json()['id'], version=2, accion='autorizar', motivo='Prueba local del lanzador')
-        url = args.decision + f'/api/planes/{plan}/decisiones'
-        for role in ('administrador', 'operadorSinMfa'):
-            assert client.post(url, json=decision, headers={'Authorization': 'Bearer ' + tokens[role]}).status_code == 403, 'Permisos de decisión'
-        headers = {'Authorization': 'Bearer ' + tokens['operador']}
-        response = client.post(url, json=decision, headers=headers)
-        assert response.status_code == 201, 'Autorizar con operador de demo: renueva Tokens de demo si venció la ventana de 5 minutos'
-        retry = client.post(url, json=decision, headers=headers)
-        assert retry.is_success and retry.json()['id'] == response.json()['id'], 'Idempotencia'
-        history = client.get(args.decision + f'/api/planes/{plan}/historial', headers=headers)
-        assert history.is_success and len(history.json()) == 1, 'Historial'
-    print('PASS: dos APIs HTTP, evaluación, rechazo/aprobación, permisos, MFA simulado e idempotencia.')
 
 
 def detector(source, device='cpu', csv_video=None):
@@ -232,11 +198,8 @@ def main():
     prep.add_argument('--identity', required=True)
     prep.add_argument('--panel', required=True)
     prep.add_argument('--mqtt-port', type=int, required=True)
-    for name in ('verify', 'demo-test'):
-        command = commands.add_parser(name)
-        command.add_argument('--panel', default='http://localhost:18088')
-        command.add_argument('--evaluation', required=True)
-        command.add_argument('--decision', required=True)
+    command = commands.add_parser('verify')
+    command.add_argument('--panel', default='http://localhost:18088')
     command = commands.add_parser('detector')
     command.add_argument('--source', required=True)
     command.add_argument('--device', default='cpu')
@@ -249,8 +212,6 @@ def main():
         prepare(ROOT, args.identity, args.panel, args.mqtt_port)
     elif args.action == 'verify':
         verify(args)
-    elif args.action == 'demo-test':
-        demo_test(args)
     elif args.action == 'hardware':
         from hardware import detect
         result = detect(ROOT)

@@ -108,11 +108,10 @@ internal sealed partial class Instance
         ["PYTHONPATH"]=string.Join(Path.PathSeparator,new[]{"","shared","backend","inventario","simulacion","controlador"}.Select(p=>Path.Combine(Repo,p))),
         ["CYSA_INSTALACION_DIR"]=Repo,
         ["CYSA_SQL_SERVER"]=SqlServerActual(),
-        ["CYSA_SQL_DATABASE"]="CYSA_Control_S2",
-        ["CYSA_CONFIG_DATABASE"]=ProjectDataIsolated ? "CYSA_Proyecto" : "CYSA_WebIII_Demo",
+        ["CYSA_SQL_DATABASE"]=Environment.GetEnvironmentVariable("CYSA_SQL_DATABASE") ?? "CYSA_Control_S2",
+        ["CYSA_CONFIG_SOURCE"]=Environment.GetEnvironmentVariable("CYSA_CONFIG_SOURCE") ?? LegacyConfigSource,
         ["CYSA_OPERACION_PORT"]=Ports.Operation.ToString(),
         ["CYSA_OPERACION_URL"]=OperationUrl,
-        ["CYSA_WEB_URL"]=WebUrl,
         ["CYSA_PANEL_URL"]=PanelUrl+"/"
     };
 
@@ -120,8 +119,7 @@ internal sealed partial class Instance
     {
         PrepareDemoSources();
         await StartAll();
-        var web = await EnsureWebExecutable();
-        await Run(web, ["--preparar-practica"], Path.GetDirectoryName(web), WebEnvironment(), timeoutMinutes: 2);
+        await Run(Venv, ["-m", "operacion.proyecto", "practica"], environment: OperationEnvironment(), timeoutMinutes: 2);
         await LoadPracticeCounts();
         await PublishCountRevision();
         await PrepararEjemplos(conservarVigentes: true);

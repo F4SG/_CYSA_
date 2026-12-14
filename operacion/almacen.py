@@ -17,8 +17,10 @@ class EstadoInvalido(ValueError):pass
 class Almacen:
     def __init__(self,connection=None):self.connection=connection or sql_connection
     def ready(self):
+        from .proyecto import iniciar
         crear_base()
-        with self.connection() as c:c.execute(DDL)
+        with self.connection() as c:
+            iniciar(c, DDL)
     def guardar(self,id,documento,validacion,origen,usuario):
         with self.connection() as c:
             self.insertar_plan(c,id,documento,validacion,origen,usuario)

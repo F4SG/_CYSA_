@@ -181,22 +181,13 @@ internal sealed partial class Instance
 
     Task KeepControllerIdle() => File.WriteAllTextAsync(ControllerIdleFile, "Espera una carga de práctica o la activación del Arduino.");
 
-    string ProjectDataMarker => Path.Combine(Root, "proyecto-datos-aislados");
-    bool ProjectDataIsolated => File.Exists(ProjectDataMarker);
-
-    Task IsolateProjectData() => File.WriteAllTextAsync(ProjectDataMarker, "Configuraciones del panel en CYSA_Proyecto.");
-
     public async Task ResetDemoData()
     {
         PrepareDemoSources();
         await EnsureDocker();
-        var web = await EnsureWebExecutable();
         var environment = OperationEnvironment();
-        var webEnvironment = WebEnvironment(isolatedProject: true);
-        await Run(web, ["--preparar-proyecto-esquema"], Path.GetDirectoryName(web), webEnvironment, timeoutMinutes: 5);
         await EnsureOperationRequirements(environment);
         await KeepControllerIdle();
-        await IsolateProjectData();
         dockerSession.MarkUsed();
         await StopAll();
 
@@ -212,7 +203,6 @@ internal sealed partial class Instance
         if (File.Exists(receipts)) File.Delete(receipts);
 
         await StartDemoDatabase();
-        await Run(web, ["--vaciar-proyecto"], Path.GetDirectoryName(web), webEnvironment, timeoutMinutes: 5);
         await Run(Venv, ["-m", "operacion.restablecer"], environment: environment, timeoutMinutes: 2);
         await RunDemoSql(await DemoSql("restablecer_postgresql.sql"));
         try
@@ -224,7 +214,7 @@ internal sealed partial class Instance
             Write("Los conteos se eliminaron, pero no se pudieron quitar todos los archivos de simulación guardados.");
         }
         Write("Datos de Proyecto de Sistemas eliminados. Preparando el panel vacío…");
-        await StartAll(prepareWebIII: false);
+        await StartAll();
         await PublishCountRevision();
     }
 }
@@ -246,7 +236,7 @@ internal sealed partial class MainForm
     async Task DeleteDemoData()
     {
         const string detail = "Se eliminarán los datos de Proyecto de Sistemas: conteos, inventario, estados, "
-            + "configuraciones del panel, planes, decisiones y bitácoras. Se conservarán los datos de Web III, "
+            + "configuraciones del panel, planes, decisiones y bitácoras. Se conservarán "
             + "tus cuentas de acceso, los ajustes de esta PC y los videos originales.\n\n"
             + "¿Quieres restablecer Proyecto de Sistemas?";
         if (MessageBox.Show(this, detail, "Eliminar datos", MessageBoxButtons.YesNo,

@@ -136,21 +136,12 @@ internal sealed partial class MainForm
         AddRow(detection, countSettings, 145);
         var countSettingsRow = detection.RowStyles[detection.RowCount - 1];
 
-        var web = AddPage("Web III", "Web III y APIs", "Abre el panel de Web III, explora sus APIs o configura SQL Server.");
-        var webApps = AddGrid(web);
-        AddAction(webApps, "Panel Web III", "Abre los casos de uso y la gestión de datos", instance.OpenDatabaseWebIII, "PANEL");
-        AddAction(webApps, "Swagger (Web III)", "Consulta y prueba la API de Web III", instance.OpenSwaggerWebIII, "API", primary: true);
-        AddAction(webApps, "SQL Server (Web III)", "Selecciona y prueba la instancia local", async () =>
+        AddAction(AddGrid(practice, "Conexión del banco", maxColumns: 2), "SQL Server", "Prueba o cambia la instancia local del proyecto", async () =>
         {
-            using var dialog = new SqlServerDialog(instance.SqlServerActual(), instance.SqlConnectionExterna, instance.ProbarSqlServer);
+            using var dialog = new SqlServerDialog(instance.SqlServerActual(), instance.ProbarSqlServer);
             ApplyControlTheme(dialog);
             if (dialog.ShowDialog(this) == DialogResult.OK) await instance.GuardarSqlServer(dialog.Instancia);
         }, "BASE DE DATOS");
-        var webTools = AddGrid(web, "Herramientas de Web III", maxColumns: 2);
-        AddAction(webTools, "Evaluaciones", "Abre el Swagger del servicio de evaluaciones", () => OpenService(instance.Ports.Evaluation), "API");
-        AddAction(webTools, "Decisiones", "Abre el Swagger del servicio de decisiones", () => OpenService(instance.Ports.Decision), "API");
-        AddAction(webTools, "Tokens de demo", "Renueva las credenciales de prueba para Swagger", Tokens, "ACCESO");
-        AddAction(webTools, "Recrear base de pruebas", "Borra y vuelve a cargar CYSA_WebIII_Demo", instance.ResetDatabaseWebIII, "BASE DE DATOS");
 
         var activity = BuildActivityPanel();
         activity.Visible = false;
@@ -233,12 +224,6 @@ internal sealed partial class MainForm
             closing = true;
             Close();
         };
-    }
-
-    static Task OpenService(int port)
-    {
-        Instance.Open($"http://localhost:{port}/swagger");
-        return Task.CompletedTask;
     }
 
     Control BuildHeader()

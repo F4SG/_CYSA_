@@ -42,13 +42,17 @@ class Decision(BaseModel):
     accion:Literal['autorizar','rechazar']
     motivo:str=Field(min_length=5,max_length=1000)
 
-def mfa_operador(claims=Depends(require_roles('operador'))):
+def exigir_mfa(claims):
     now=time.time();auth=claims.get('auth_time');amr=claims.get('amr',[])
     if not isinstance(auth,(int,float)) or isinstance(auth,bool) or not -5<=now-auth<=300:
         raise HTTPException(403,'Vuelve a autenticarte con MFA; evidencia de cinco minutos requerida')
     if not (isinstance(amr,list) and all(isinstance(x,str) for x in amr) and set(amr)&{'otp','mfa','hwk'} or claims.get('acr')=='2'):
         raise HTTPException(403,'Se requiere MFA de Keycloak; una sesión solo con contraseña no autoriza')
     return claims
+
+
+def mfa_operador(claims=Depends(require_roles('operador'))):
+    return exigir_mfa(claims)
 
 def evaluar_solicitud(generar, *args):
     try:

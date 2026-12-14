@@ -7,3 +7,7 @@ TRUNCATE TABLE control_auditoria;
 DELETE FROM control_planes;
 TRUNCATE TABLE control_conteos;
 TRUNCATE TABLE control_estados;
+DELETE FROM proyecto_configuraciones;
+DELETE FROM proyecto_intersecciones;
+DELETE FROM proyecto_bitacora;
+DELETE FROM proyecto_versiones_modelo;

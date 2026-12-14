@@ -5,14 +5,18 @@ from uuid import UUID
 
 JSON_COLUMNS={'documento','validacion','origen','mfa','payload','anterior','nuevo'}
 DATABASES={'CYSA_Control_S2','CYSA_Control_S2_Pruebas'}
-CONFIG_DATABASE='CYSA_WebIII_Demo'
-PROJECT_CONFIG_DATABASE='CYSA_Proyecto'
 SERVERS={'localhost','.',r'localhost\SQLEXPRESS',r'.\SQLEXPRESS',r'(localdb)\MSSQLLocalDB'}
 
-def cadena(database=None):
-    server=os.environ.get('CYSA_SQL_SERVER','localhost');database=database or os.environ.get('CYSA_SQL_DATABASE','CYSA_Control_S2')
-    if server not in SERVERS or database not in DATABASES|{'master',CONFIG_DATABASE,PROJECT_CONFIG_DATABASE}:raise ValueError('Servidor/base fuera del banco SQL Server local')
+def cadena(database=None, server=None):
+    server=server or os.environ.get('CYSA_SQL_SERVER','localhost');database=database or os.environ.get('CYSA_SQL_DATABASE','CYSA_Control_S2')
+    if server not in SERVERS or database not in DATABASES|{'master'}:raise ValueError('Servidor/base fuera del banco SQL Server local')
     return f'Driver={{ODBC Driver 18 for SQL Server}};Server={server};Database={database};Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=yes;Connection Timeout=10'
+
+def comprobar_instancia(server):
+    import pyodbc
+    with pyodbc.connect(cadena('master', server)) as db:
+        db.execute('SELECT 1').fetchone()
+
 
 def crear_base():
     import pyodbc
@@ -56,30 +60,25 @@ class Conexion:
 def connection():return Conexion()
 
 def configuracion_aprobada():
-    """Lee solo la versión aprobada cuya última escritura se hizo con MFA de Proyecto."""
-    import pyodbc
-    database = os.environ.get('CYSA_CONFIG_DATABASE', CONFIG_DATABASE)
-    if database not in (CONFIG_DATABASE, PROJECT_CONFIG_DATABASE):
-        raise ValueError('Base de configuraciones fuera de Proyecto de Sistemas')
-    with pyodbc.connect(cadena(database)) as db:
-        row=db.execute("""
-            SELECT TOP 1 c.Id,c.Version,c.VerdeMinSegundos,c.VerdeMaxSegundos,
-                c.AmbarSegundos,c.TodoRojoSegundos
-            FROM ConfigTecnica c
-            JOIN Interseccion i ON i.Id=c.InterseccionId
+    """Lee la versión aprobada cuya última escritura fue auditada con MFA."""
+    with connection() as db:
+        row = db.execute("""
+            SELECT TOP 1 c.id,c.version,c.verdeMinSegundos,c.verdeMaxSegundos,
+                c.ambarSegundos,c.todoRojoSegundos
+            FROM proyecto_configuraciones c
+            JOIN proyecto_intersecciones i ON i.id=c.interseccionId
             CROSS APPLY (
-                SELECT TOP 1 b.Motivo,b.MfaVerificado
-                FROM Bitacora b WHERE b.ObjetoTipo=N'ConfigTecnica'
-                    AND b.ObjetoId=CONVERT(nvarchar(32),c.Id)
-                ORDER BY b.Id DESC
-            ) a
-            WHERE i.Nombre=N'DEMO_INT_01' AND i.Prueba=1 AND c.Prueba=1
-                AND c.Estado=N'aprobada' AND c.AprobadaUtc<=SYSUTCDATETIME()
-                AND a.MfaVerificado=1
-                AND (?=1 OR a.Motivo=N'Configuración registrada mediante la API de Proyecto')
-            ORDER BY c.Version DESC
-            """, int(database == PROJECT_CONFIG_DATABASE)).fetchone()
+                SELECT TOP 1 b.mfaVerificado FROM proyecto_bitacora b
+                WHERE b.objetoTipo=N'ConfigTecnica' AND b.objetoId=CONVERT(nvarchar(32),c.id)
+                ORDER BY b.id DESC
+            ) auditoria
+            WHERE i.nombre=N'DEMO_INT_01' AND i.prueba=1 AND c.prueba=1
+                AND c.estado=N'aprobada' AND c.aprobadaUtc<=SYSUTCDATETIME() AND auditoria.mfaVerificado=1
+            ORDER BY c.version DESC, c.id DESC
+            """).fetchone()
     if row is None:
         return None
-    campos=('verde_min_s','verde_max_s','ambar_s','todo_rojo_s')
-    return dict(id=row[0],version=row[1],tiempos={k:float(v) for k,v in zip(campos,row[2:])})
+    campos = {'verde_min_s': 'verdeMinSegundos', 'verde_max_s': 'verdeMaxSegundos',
+              'ambar_s': 'ambarSegundos', 'todo_rojo_s': 'todoRojoSegundos'}
+    return dict(id=row['id'], version=row['version'],
+                tiempos={clave: float(row[columna]) for clave, columna in campos.items()})

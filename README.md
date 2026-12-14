@@ -59,258 +59,15 @@ preparación. Selecciona el puerto de tu placa y carga el firmware `mmu_cysa`
 siguiendo la guía del controlador. No se requieren carpetas, bases ni
 credenciales de la PC que desarrolló el proyecto.
 
-[Web III: API, entrega y pruebas](#web-iii) · [Proyecto de Sistemas I: monitoreo IoT](#proyecto-de-sistemas-i) · [Casos de uso: ubicación y acceso](#casos-de-uso-ubicación-y-acceso)
-
-## Web III
-
-Entrega de la Web API con SQL Server.
-
-**Proyecto:** CYSA — Web API para gestión semafórica. Desarrollado en **C# y
-ASP.NET Core sobre .NET 10**, con **Entity Framework Core 10 y SQL Server**.
-Repositorio: [F4SG/_CYSA_](https://github.com/F4SG/_CYSA_), rama [main](https://github.com/F4SG/_CYSA_/tree/main).
-
-| Integrante | Usuario GitHub |
-|---|---|
-| Franco Andres Salas Gutierrez | [F4SG](https://github.com/F4SG) |
-| Leonardo Ariel Albornos Millares | [LeonardoAlbornos-dev](https://github.com/LeonardoAlbornos-dev) |
-| Cristhian Arispe Vargas | [Cristhian123987](https://github.com/Cristhian123987) |
-| Fabrizio Dominguez Mogrovejo | [FabrizioDominguez](https://github.com/FabrizioDominguez) |
-
-### Qué se entrega para Web III
-
-El ZIP **CYSA_WebAPI.zip** contiene el proyecto completo desde fuentes, sus tres
-migraciones EF Core, este contenido de configuración en su README y el
-**PDF de evidencias**. Excluye `bin`, `obj` y `.vs`. La solución está en
-[dotnet/CYSA.Web.sln](dotnet/CYSA.Web.sln) y la API principal es
-[Cysa.Web.Api](dotnet/src/Cysa.Web.Api/Cysa.Web.Api.csproj).
-
-El PDF se entrega dentro del ZIP como **Evidencias_WebIII.pdf**; los archivos de
-entrega se distribuyen por Teams y no se alojan en el historial Git. Su contenido incluye:
-
-| Evidencia | Operación y código HTTP identificados |
-|---|---|
-| Captura de Swagger UI con endpoints | Rutas, parámetros, esquemas y operaciones de la API |
-| Operaciones exitosas | GET 200; POST 201 con Location; PUT 204; DELETE 204 |
-| Validación y recurso inexistente | Solicitud inválida 400 y consulta de ID inexistente 404 |
-| Persistencia después de reiniciar | GET por ID 200 antes y después de detener e iniciar la API, con el mismo contenido y sin recrear la base |
-
-El ZIP incluye también **Resultados_pruebas_WebIII.json**, con el registro de
-151 comprobaciones HTTP sobre SQL Server, las operaciones y sus códigos.
-
-### Inicio rápido paso a paso para el docente
-
-**Requisitos antes de comenzar:** Windows, **SDK .NET 10** y **SQL Server local**
-instalado y en ejecución. Se necesita internet para restaurar las dependencias
-la primera vez. No se requieren Docker, Python, cámara, YOLO ni SUMO para Web III.
-
-**1. Descargar y extraer todo el ZIP.** Descarga **CYSA_WebAPI.zip** de la entrega
-en Teams. También puedes descargar las fuentes desde GitHub: rama **main** →
-**Code** → **Download ZIP**. Haz clic derecho en el ZIP → **Extraer todo**.
-No abras el proyecto desde la vista del archivo comprimido.
-
-**2. Identificar la carpeta raíz.** Entra en las carpetas extraídas hasta ver
-**desktop**, **dotnet** y **README.md** en el mismo nivel. Esa es la carpeta desde
-la que debes ejecutar los comandos. En el ZIP de Teams se llama **CYSA-WebIII**;
-en la descarga de GitHub el nombre puede ser diferente.
-
-**3. Abrir PowerShell y entrar a esa carpeta con `cd`.** Por ejemplo, si guardaste
-el ZIP de Teams en Descargas y usaste la carpeta de extracción predeterminada,
-ejecuta esta línea y pulsa **Enter**:
-
-```powershell
-cd "$env:USERPROFILE\Downloads\CYSA_WebAPI\CYSA-WebIII"
-```
-
-La ruta es un ejemplo: si extrajiste el ZIP en otra ubicación, copia la ruta de
-la carpeta raíz desde la barra de direcciones del Explorador y úsala entre
-comillas después de `cd`. No copies literalmente una ruta que no exista en tu PC.
-
-**4. Comprobar la ubicación.** Ejecuta esta línea y pulsa **Enter**:
-
-```powershell
-dir
-```
-
-La lista debe mostrar **desktop** y **dotnet**. Si no aparecen, vuelve al paso 2;
-no continúes desde una carpeta superior ni desde `dotnet`.
-
-**5. Comprobar el SDK.** Ejecuta esta línea y pulsa **Enter**:
-
-```powershell
-dotnet --list-sdks
-```
-
-Debe aparecer una versión **10.x**. Si el comando no existe o no aparece ese SDK,
-instala SDK .NET 10 y abre una nueva PowerShell antes de continuar.
-
-**6. Restaurar las dependencias del centro de pruebas.** Ejecuta únicamente esta
-línea y espera a que termine antes de escribir la siguiente:
-
-```powershell
-dotnet restore .\desktop\Cysa.Launcher\Cysa.Launcher.csproj
-```
-
-**7. Abrir el centro de pruebas.** Ejecuta esta línea y pulsa **Enter**:
-
-```powershell
-dotnet run --project .\desktop\Cysa.Launcher\Cysa.Launcher.csproj --no-restore
-```
-
-Espera la compilación. Aparecerá la ventana **CYSA / Centro de pruebas**, con los
-botones del sistema. Mantén abierta PowerShell y esa ventana durante la revisión.
-**Ejecuta cada línea anterior por separado; no hace falta ejecutar los comandos
-de la alternativa por consola que aparece más abajo.**
-
-**8. Elegir SQL Server en el centro de pruebas.** Pulsa **SQL Server (Web III)**.
-Selecciona una instancia que esté instalada en tu equipo: **localhost**, una
-instancia **SQLEXPRESS** de la lista o **(localdb)\MSSQLLocalDB**. Pulsa
-**Probar conexión**, espera el resultado **Conexión correcta** y pulsa
-**Guardar configuración**. La primera comprobación puede compilar y descargar
-dependencias de la API. Este paso no borra ni crea la base y no instala SQL Server.
-Si falla, comprueba el servicio y los permisos de Windows antes de continuar.
-
-**9. Abrir Swagger.** En el centro de pruebas pulsa **Swagger (Web III)**.
-Espera a que termine la preparación: el lanzador inicia la API, aplica las
-migraciones pendientes, crea la base si falta y carga los datos de prueba si
-corresponde. Se abrirá Swagger UI en el navegador con los endpoints disponibles.
-El puerto se asigna a esta instalación; usa la dirección que abre el botón.
-
-**10. Revisar como administrador.** Al cargar Swagger se selecciona automáticamente
-el **administrador de demostración**. Espera a ver **Perfil activo: administrador**.
-No necesitas iniciar sesión con GitHub ni copiar un token en Authorize.
-El perfil se renueva durante la revisión. Los botones de operador y evaluador
-siguen disponibles para las operaciones específicas y las pruebas de permisos;
-la MFA de este laboratorio es simulada.
-
-**11. Probar los endpoints de Administrar usuario y roles.** Las operaciones
-están agrupadas por función; los nombres de grupo no son las rutas de la API.
-Busca y despliega el grupo **Administrar usuario y roles**. Puedes usar **Ctrl+F**
-y escribir `Administrar usuario y roles` o `/api/roles` si no lo ves.
-
-**Ejemplo inicial: listar los roles (200).**
-
-1. Dentro de **Administrar usuario y roles**, pulsa la fila azul **GET /api/roles**,
-   la que no lleva `{id}` al final.
-2. Pulsa **Try it out**.
-3. Deja **Pagina** en `1` y **Tamano** en `50`; deja vacíos los demás filtros.
-4. Pulsa **Execute**.
-5. Baja hasta **Server response**. En **Code** debe aparecer **200** y en
-   **Response body** una lista con los roles `administrador` y `operador`,
-   incluyendo sus campos `id`, `nombre`, `descripcion` y `prueba`.
-   La tabla **Responses** situada más abajo documenta los códigos posibles;
-   el resultado real de tu solicitud está en **Server response**.
-6. Anota el `id` del rol `operador`: se utiliza en el ejemplo de creación siguiente.
-
-En ese mismo grupo puedes probar estas operaciones sin buscar otros apartados:
-
-| Qué probar | Fila y valores en Swagger | Resultado esperado |
-|---|---|---|
-| Listar usuarios de prueba | **GET /api/usuarios**, **Try it out**, **Pagina** `1`, **Tamano** `50`, filtros vacíos, **Execute** | **200** y al menos 15 registros de la semilla |
-| Consultar un rol por ID | **GET /api/roles/{id}**, introducir un `id` devuelto por el listado y pulsar **Execute** | **200** y ese rol |
-| Validación de parámetros | **GET /api/roles**, **Pagina** `0`, **Tamano** `50`, **Execute** | **400** porque la página debe ser como mínimo 1 |
-| Recurso inexistente | **GET /api/roles/{id}**, **id** `999999`, **Execute** | **404** en la base de demostración |
-
-Después del error 400, vuelve a poner **Pagina** en `1` para continuar.
-`GET /api/intersecciones` también está disponible, dentro de **Gestionar
-infraestructura**; no es necesario buscarlo para realizar estos primeros ejemplos.
-
-**12. Crear un registro, comprobar persistencia y cerrar.** Continúa en el grupo
-**Administrar usuario y roles**:
-
-1. Despliega **POST /api/usuarios**, pulsa **Try it out** y reemplaza el cuerpo
-   del formulario por este JSON. En `rolId` usa el ID del rol `operador` que
-   anotaste en el paso 11; en una semilla nueva suele ser `2`:
-
-```json
-{
-  "prueba": true,
-  "rolId": 2,
-  "identificadorIdp": "docente-prueba-001",
-  "nombre": "Revisión del docente",
-  "activo": true,
-  "mfaHabilitado": false
-}
-```
-
-2. Pulsa **Execute**. Debes recibir **201**. Anota el `id` del **Response body**
-   y la cabecera **Location**. El identificador es único: si repites la prueba,
-   cambia `docente-prueba-001` por otro valor, por ejemplo `docente-prueba-002`.
-   Este registro es sintético; no crea una cuenta de GitHub ni de Keycloak.
-3. Despliega **GET /api/usuarios/{id}**, pulsa **Try it out**, escribe el `id`
-   recibido y pulsa **Execute**. Debe devolver **200** y el mismo usuario.
-4. Cierra el centro de pruebas. Vuelve a ejecutar la línea del paso 7, abre
-   **Swagger (Web III)** y espera **Perfil activo: administrador**.
-5. Regresa a **Administrar usuario y roles → GET /api/usuarios/{id}**, introduce
-   el mismo `id` y pulsa **Execute**. Debe devolver **200** con los mismos datos:
-   esa es la comprobación de persistencia después del reinicio.
-6. Si deseas limpiar solo ese registro temporal, usa **DELETE /api/usuarios/{id}**
-   con el `id` que acabas de crear; debe responder **204**.
-
-**No pulses Recrear base de pruebas entre las dos consultas**, porque ese botón
-borra deliberadamente CYSA_WebIII_Demo y vuelve a cargar la semilla. Al terminar,
-cierra el centro de pruebas: detiene sus procesos locales y conserva los datos.
-
-### Alternativa por consola: SQL Server, migraciones y Swagger
-
-Descarga y extrae todo el repositorio o el ZIP. Requisitos: **SDK .NET 10**,
-acceso a NuGet para restaurar dependencias y **SQL Server local** instalado y
-en ejecución. La cuenta Windows debe poder crear y administrar la base de prueba.
-Desde la raíz del proyecto, en PowerShell:
-
-```powershell
-Set-Location dotnet
-dotnet restore
-dotnet tool restore
-
-# Ejemplo con autenticación integrada de Windows, sin credenciales reales.
-$env:ConnectionStrings__Cysa = 'Server=localhost;Database=CYSA_WebIII_Demo;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10'
-$env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:Security__Mode = 'Demo'
-$env:Demo__Enabled = 'true'
-$env:Evaluaciones__BaseUrl = 'http://localhost:5183'
-
-# Crea la base si no existe y aplica las migraciones pendientes.
-dotnet ef database update --project src/Cysa.Web.Api --context CysaDb
-
-# Prepara los datos sintéticos si faltan, conservando los datos existentes.
-dotnet run --project src/Cysa.Web.Api --no-launch-profile -- --preparar-demo
-
-# Inicia la API; mantener esta terminal abierta.
-dotnet run --project src/Cysa.Web.Api --no-launch-profile -- --urls http://localhost:5183
-```
-
-Para SQL Server Express, cambia `Server=localhost` por `Server=localhost\SQLEXPRESS`;
-para LocalDB, por `Server=(localdb)\MSSQLLocalDB`. Usa una instancia disponible en
-tu equipo. La base de demostración es **CYSA_WebIII_Demo**.
-
-Abre **http://localhost:5183/swagger** o el panel **http://localhost:5183/demo**.
-Swagger selecciona automáticamente el administrador de laboratorio y renueva ese
-perfil. La MFA es simulada; los botones conservan los perfiles de evaluador y
-operador para sus operaciones específicas y las pruebas de permisos.
-
-La semilla contiene al menos 15 registros por tabla de aplicación, salvo los dos
-roles del modelo. Para demostrar persistencia, crea un registro, consulta su ID,
-detén la API con Ctrl+C, vuelve a ejecutar únicamente el último comando y repite
-el GET. No uses recreación entre lecturas: borra deliberadamente los datos.
-
-Web III se prueba sin Docker, Python, cámara, YOLO ni SUMO. La
-[guía técnica de Web III](dotnet/README-WebIII.md) detalla DTO, recursos, reglas,
-pruebas reproducibles e integración gradual con el resto del sistema.
-
 ## Proyecto de Sistemas I
 
 Monitoreo IoT y conteo vehicular.
 
 Desde aquí se documenta el proyecto de **Sistemas I**: cámara o video, detección,
 MQTT, FastAPI, identidad, panel y simulación. Sus requisitos e instrucciones
-corresponden a ese flujo; para revisar la entrega de **Web III**, usa la sección
-anterior. Para estos comandos, abre una terminal en la raíz del repositorio, no
-en la carpeta `dotnet`. El despliegue IoT conserva su persistencia PostgreSQL/SQLite mientras
-se completa la integración gradual documentada.
+corresponden a ese flujo.
 
-Sistema de monitoreo de tránsito: detecta y cuenta vehículos, guarda los resultados y los muestra en un panel web con acceso por roles.
-
-**Esta entrega incluye el conteo con cámara o video y el asistente para elegir la fuente y marcar carriles.** El monitoreo de vías trabaja en modo sombra. El [banco S2 de integración](controlador/INTEGRACION.md) permite enviar planes únicamente al controlador emulado/Arduino de laboratorio; no actúa sobre semáforos de la vía pública. FastAPI atiende el monitoreo; `dotnet/` incorpora la Web API de Web III con SQL Server y conserva los dos servicios históricos de evaluación y decisiones para compatibilidad.
+**Esta entrega incluye el conteo con cámara o video y el asistente para elegir la fuente y marcar carriles.** El monitoreo de vías trabaja en modo sombra. El [banco S2 de integración](controlador/INTEGRACION.md) permite enviar planes únicamente al controlador emulado/Arduino de laboratorio; no actúa sobre semáforos de la vía pública. FastAPI sirve el monitoreo y la operación S2. Las configuraciones y bitácoras operativas usan SQL Server.
 
 ### Sprint 1 — implementado y revisado
 
@@ -361,7 +118,7 @@ desde la raíz del repositorio, ejecuta cada línea en una PowerShell distinta y
 Abre **Gestionar planes semafóricos** en el panel de Proyecto de Sistemas. SQL Server local
 y ODBC Driver 18 deben estar instalados. El servidor calcula y valida; el operador autoriza
 con OTP real de Keycloak. El QR se configura en la primera acción crítica, no al ingresar para consultar. La base
-operativa es `CYSA_Control_S2`, independiente de `CYSA_WebIII_Demo`. El monitoreo IoT
+operativa es `CYSA_Control_S2` e incluye las configuraciones y bitácoras. El monitoreo IoT
 anterior conserva su almacén histórico; los nuevos planes, decisiones, envíos, conteos
 y estados S2 se guardan en SQL Server. Consulta los pasos y límites en la guía enlazada.
 
@@ -562,7 +319,7 @@ Si utilizas **CYSA · Centro de pruebas** en una PC ya configurada, basta con
 abrir la aplicación: inicia automáticamente los servicios del proyecto,
 incluidos los módulos de gestión, el banco S2 y el controlador con MMU simulado.
 **Iniciar sistema** reintenta el arranque y **Abrir panel** comprueba los servicios
-antes de abrir el navegador. No hace falta iniciar Web III ni S2 por separado.
+antes de abrir el navegador. El lanzador también inicia S2.
 SQL Server y ODBC Driver 18 deben estar instalados; la primera preparación S2
 configura MFA por operación: el ingreso usa contraseña y el QR se registra solo
 en la primera autorización, rechazo o cambio de configuración. Después se pide
@@ -586,6 +343,14 @@ docker compose --env-file infra/.env -f infra/compose.yaml stop
 Esto conserva los datos. **No uses `down -v`: elimina los volúmenes.** No vuelvas a generar secretos para encender el sistema.
 
 ### 7. Actualizar una instalación existente
+
+En **Práctica → SQL Server**, conserva la instancia que ya usaba el banco. En el
+primer arranque se crean las tablas del panel en `CYSA_Control_S2` y se importa
+una vez el historial que pertenece a Proyecto de Sistemas. Se conserva el origen
+(`CYSA_Proyecto` o la base de laboratorio anterior) para consulta y recuperación.
+La importación conserva IDs de configuraciones y auditorías, y registra el origen
+en `proyecto_migracion`. Después de arrancar, comprueba que Configuraciones,
+Bitácora y Planes muestran los datos esperados.
 
 Guarda tus cambios locales y respalda los datos antes de actualizar. Conserva `infra/.env`, `infra/runtime` y los volúmenes. La rama principal actual se llama **`main`**.
 
@@ -625,7 +390,7 @@ docker compose --env-file infra/.env -f infra/compose.yaml logs --tail 50 consum
 
 ### Arquitectura y documentación
 
-**Cámara/video → YOLO + ByteTrack → conteos → MQTT/TLS → consumidor → PostgreSQL/TimescaleDB → FastAPI → panel web.** Keycloak controla acceso y roles. «Simulación SUMO (demo)» abre un corredor sintético de dos cruces. En una corrida se muestra el plan fijo, el aviso entre cruces para una ambulancia y el regreso al plan fijo. El panel de laboratorio Web III conserva su evaluación de métricas suministradas y funciona separado de SUMO.
+**Cámara/video → YOLO + ByteTrack → conteos → MQTT/TLS → consumidor → PostgreSQL/TimescaleDB → FastAPI → panel web.** Keycloak controla acceso y roles. «Simulación SUMO (demo)» abre un corredor sintético de dos cruces. En una corrida se muestra el plan fijo, el aviso entre cruces para una ambulancia y el regreso al plan fijo.
 
 - [Guía técnica completa](docs/guia_tecnica_s1.md): arquitectura, endpoints, contratos, simulación, seguridad y respaldos.
 - [Gestión de usuarios](docs/franco/gestion_usuarios_local.md).
@@ -634,7 +399,7 @@ docker compose --env-file infra/.env -f infra/compose.yaml logs --tail 50 consum
 - [Evidencia de conteo con video](docs/cristhian/evidencia_conteo_video.md).
 - [Controlador emulado y placa MMU (Sprint 2)](controlador/README.md).
 
-Esta configuración IoT es de laboratorio local. La validación en campo, MFA real, auditoría integral del corredor y activación física de planes corresponden a etapas posteriores. La MFA simulada y la auditoría de operaciones del laboratorio Web III se describen en su guía.
+Esta configuración IoT es de laboratorio local. Keycloak exige OTP para las acciones críticas. La validación en campo y el control de semáforos de la vía pública quedan fuera del banco de laboratorio.
 
 Equipo: **Franco, Cristhian, Leonardo y Fabrizio**.
 
@@ -665,34 +430,23 @@ Además usamos **Publish–Subscribe mediante MQTT** para distribuir eventos; es
   servicios, no configura las cuentas ni programa la placa automáticamente.
   Seguir la [guía de integración](controlador/INTEGRACION.md).
 
-## Casos de uso: ubicación y acceso
+## Casos de uso
 
-Los botones conservan exactamente los nombres del diagrama de casos de uso.
-Configuraciones, planes, monitoreo, infraestructura y usuarios se abren dentro
-del panel de Proyecto de Sistemas, con una sesión de Keycloak. Los accesos
-anteriores `/proyecto` y la raíz del servicio S2 redirigen a las vistas
-correspondientes del panel. Desde el lanzador se abre Web III por separado.
-En el **panel IoT** (`http://localhost:8088/`), inicia sesión con Keycloak para
-ver el menú lateral. El **panel Web III** está en `/demo` de la API local:
-abre **Swagger (Web III)** desde el centro de pruebas y cambia `/swagger` por
-`/demo` en esa misma dirección; el puerto depende de la instalación. Si usas
-la alternativa por consola de esta guía, la dirección es
-`http://localhost:5183/demo`.
+En el lanzador pulsa **Abrir panel** e inicia sesión en Keycloak. Los módulos visibles dependen del rol de tu cuenta.
 
 | Caso de uso / nombre exacto del botón | Dónde se encuentra | Cómo se accede y qué permite |
 | --- | --- | --- |
-| Iniciar sesión | Barra superior de ambos paneles; también en la bienvenida del panel IoT. | En IoT, pulsa el botón e ingresa con tu cuenta de Keycloak. En Web III, selecciona el perfil de demostración y pulsa el botón; la MFA de esa sesión es simulada. |
-| Administrar usuario y roles | Menú lateral del panel IoT, visible para el administrador; menú **CASOS DE USO** de Web III. | En IoT, entra como administrador para gestionar cuentas y asignar los dos roles existentes. En Web III, selecciona el botón y el recurso **Usuarios** o **Roles**; las escrituras requieren el perfil administrador y el catálogo de roles es de consulta. |
+| Iniciar sesión | Bienvenida del panel. | Ingresa con tu cuenta de Keycloak. |
+| Administrar usuario y roles | Menú lateral, visible para el administrador. | Gestiona cuentas y asigna los dos roles existentes. |
 | Gestionar configuraciones del corredor | Vista del menú lateral de Proyecto de Sistemas. | Consultar requiere contraseña; guardar, administrador con MFA reciente. La siguiente propuesta de S2 toma los límites de la última versión aprobada de `DEMO_INT_01` registrada en esta vista. Los planes ya evaluados conservan su configuración. |
-| Gestionar infraestructura | Menú lateral del panel IoT y menú **CASOS DE USO** de Web III. | En IoT, consulta los activos registrados. En Web III, elige el recurso: corredores, intersecciones, accesos, carriles, fuentes de detección o controladores; el administrador dispone de las operaciones de gestión. |
+| Gestionar infraestructura | Menú lateral. | Consulta los activos registrados. El administrador puede registrar, editar y eliminar activos. |
 | Gestionar planes semafóricos | Vista del menú lateral de Proyecto de Sistemas. | El servidor S2 genera y evalúa las propuestas; el operador autoriza o rechaza con MFA reciente. Al volver de MFA se revisa y confirma nuevamente la decisión. |
-| Monitorear operación semafórica | Menú lateral del panel IoT, menú **CASOS DE USO** de Web III y sección del mismo nombre en el banco S2. | En IoT, consulta conteos por intersección, acceso y carril; la vista adicional **Comunicación** muestra fase, plan y último estado. En Web III se consultan recursos de laboratorio. En S2 se muestran los estados reportados por el controlador emulado. |
+| Monitorear operación semafórica | Menú lateral. | Consulta conteos por intersección, acceso y carril. La vista de comunicación muestra la fase, el plan y el último estado. |
 | Consultar reportes de desempeño | Menú lateral de Proyecto de Sistemas, dentro de la misma sesión. | Filtra hasta 31 días por intersección y contexto. Consulta los totales de autos, motos y micros, revisa el desglose por acceso y carril y descarga el mismo resultado en CSV. |
-| Cerrar sesión | Barra superior de ambos paneles, después de iniciar sesión; también en el banco S2. | Pulsa el botón en el panel utilizado. En IoT y S2 se utiliza la sesión de Keycloak; Web III cierra su sesión independiente de demostración. |
+| Cerrar sesión | Barra superior del panel. | Cierra tu sesión de Keycloak. |
 
-La vista de configuraciones usa la API autenticada de Proyecto mediante
-`webApiBase` y la vista de planes usa `operacionBase`. Ambas direcciones
-provienen de la configuración local. El banco S2 requiere la preparación descrita en
-[la guía de integración](controlador/INTEGRACION.md). Los nombres coincidentes
-identifican el caso de uso, pero cada entorno conserva el alcance indicado en
-la tabla.
+Las vistas de configuraciones y planes consultan Operación S2 mediante
+`operacionBase`, definida en `panel/config.json`. Este servicio usa Keycloak
+para verificar los permisos y guarda configuraciones, decisiones y auditoría
+en `CYSA_Control_S2`. Sigue la [guía de integración](controlador/INTEGRACION.md)
+para preparar el banco.

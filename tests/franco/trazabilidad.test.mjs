@@ -21,7 +21,7 @@ test('el panel conserva el motivo durante MFA y lo envía al confirmar', async (
         oidc:{hasRole:()=>true,mfaReady:()=>listo,login:async()=>{}},
         setStatus(){}, rememberDraft:(vista, data)=>{borrador=data;},
         projectRequest:async (service, path, options)=>{
-            solicitud={path,options};
+            solicitud={service,path,options};
             throw new Error('Fin de la captura de la solicitud');
         }};
     runInNewContext(codigo.replace(/^import .*;$/gm,'').replace(/^export /gm,''), context);
@@ -36,6 +36,7 @@ test('el panel conserva el motivo durante MFA y lo envía al confirmar', async (
     assert.equal(elemento('configMotivo').value,motivo);
     await elemento('configForm').onsubmit({preventDefault(){}});
     assert.equal(solicitud.options.motivo,motivo);
+    assert.equal(solicitud.service,'operacionBase');
     assert.equal(solicitud.path,'/api/proyecto/configuraciones');
 });
 test('la solicitud HTTP conserva motivos con tildes', async () => {
@@ -43,7 +44,7 @@ test('la solicitud HTTP conserva motivos con tildes', async () => {
     const context = {AbortSignal,oidc:{accessToken:async()=>'prueba'},serviceUrl:()=>'/api/proyecto/configuraciones',
         fetch:async (url,options)=>{headers=options.headers; return {ok:true,json:async()=>({})};}};
     runInNewContext(api.replace(/^import .*;$/gm,'').replace(/^export /gm,''), context);
-    await context.projectRequest('webApiBase','/api/proyecto/configuraciones',{method:'POST',body:{},motivo:'Ajuste de ámbar'});
+    await context.projectRequest('operacionBase','/api/proyecto/configuraciones',{method:'POST',body:{},motivo:'Ajuste de ámbar'});
     assert.equal(decodeURIComponent(headers['X-CYSA-Motivo']),'Ajuste de ámbar');
 });
 

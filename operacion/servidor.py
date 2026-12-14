@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from .almacen import Almacen
 from .api import router
+from .proyecto import router as router_proyecto
 from app.auth import read_access, require_roles
 from app.users import KeycloakUsers
 
@@ -25,7 +26,7 @@ def panel_origin():
         return f'{url.scheme}://{url.netloc}'
     return None
 
-def create_app(store=None,directory=None,worker=True):
+def create_app(store=None,directory=None,worker=True,configuraciones=None):
     store=store or Almacen()
     @asynccontextmanager
     async def lifespan(app):
@@ -46,13 +47,14 @@ def create_app(store=None,directory=None,worker=True):
     app=FastAPI(title='CYSA S2 — SQL Server, SUMO y controlador',lifespan=lifespan)
     origin=panel_origin()
     if origin:
-        app.add_middleware(CORSMiddleware,allow_origins=[origin],allow_methods=['GET','POST'],
-                           allow_headers=['Authorization','Content-Type'])
+        app.add_middleware(CORSMiddleware,allow_origins=[origin],allow_methods=['GET','POST','PUT','DELETE'],
+                           allow_headers=['Authorization','Content-Type','X-CYSA-Motivo'])
     @app.middleware('http')
     async def no_cache(request,call_next):
         response=await call_next(request);response.headers['Cache-Control']='no-store';return response
     app.state.identity=directory or KeycloakUsers()
     app.include_router(router(store))
+    app.include_router(router_proyecto(configuraciones))
     @app.get('/health')
     def health():return dict(status='ok',persistencia='SQL Server',banco_prueba=True,
         mqtt_conectado=bool(getattr(store,'mqtt_ready',None) and store.mqtt_ready.is_set()))
@@ -94,6 +96,12 @@ def create_app(store=None,directory=None,worker=True):
         except OSError:
             raise HTTPException(503, 'No se pudo solicitar el corte. Intenta de nuevo.') from None
         return {'solicitado': True}
+    @app.get('/proyecto')
+    def configuraciones_anteriores():
+        if not origin:
+            raise HTTPException(503, 'Configura el panel principal de CYSA.')
+        return RedirectResponse(origin+'/?modulo=configuraciones&volver=1')
+
     @app.get('/')
     def index():
         if not origin:

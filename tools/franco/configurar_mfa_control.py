@@ -71,12 +71,13 @@ def configurar(root):
     client.setdefault('attributes',{}).update({'default.acr.values':'1','acr.loa.map':json.dumps({'1':1,'2':2})})
     import os
     panel=os.environ.get('CYSA_OPERACION_URL','http://localhost:5184').rstrip('/')
-    web=os.environ.get('CYSA_WEB_URL','http://localhost:15183').rstrip('/')
-    for redirect,origin in [(panel+'/',panel),(web+'/proyecto',web)]:
-        if redirect not in client['redirectUris']:client['redirectUris'].append(redirect)
-        if origin not in client['webOrigins']:client['webOrigins'].append(origin)
-    logout=client['attributes'].get('post.logout.redirect.uris','').split('##')
-    client['attributes']['post.logout.redirect.uris']='##'.join(dict.fromkeys([*filter(None,logout),panel+'/',web+'/proyecto']))
+    redirect = panel + '/'
+    if redirect not in client['redirectUris']:
+        client['redirectUris'].append(redirect)
+    if panel not in client['webOrigins']:
+        client['webOrigins'].append(panel)
+    logout = client['attributes'].get('post.logout.redirect.uris', '').split('##')
+    client['attributes']['post.logout.redirect.uris'] = '##'.join(dict.fromkeys([*filter(None,logout),redirect]))
     kc.api('PUT','/clients/'+client['id'],client)
     mappers,_=kc.api('GET',f'/clients/{client["id"]}/protocol-mappers/models')
     if not any(m['protocolMapper']=='oidc-acr-mapper' for m in mappers):

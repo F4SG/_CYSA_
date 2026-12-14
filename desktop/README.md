@@ -1,16 +1,13 @@
 # Lanzador de pruebas CYSA para Windows
 
-`CYSA.exe` usa WinForms y .NET 10. El ZIP Windows incluye las tres APIs autocontenidas y el instalador de Python firmado por Python Software Foundation. No necesita Git, Visual Studio ni un SDK .NET en la PC de destino. Docker Desktop con WSL 2 y contenedores Linux se instala por separado para el proyecto IoT.
+`CYSA.exe` usa WinForms y .NET 10. El ZIP Windows incluye el lanzador autocontenido y el instalador de Python firmado por Python Software Foundation. No necesita Git, Visual Studio ni un SDK .NET en la PC de destino. Docker Desktop con WSL 2 y contenedores Linux se instala por separado para el proyecto IoT.
 
 ## Ejecutar desde Visual Studio o desde las fuentes
 
 Al iniciar el proyecto `desktop/Cysa.Launcher`, el lanzador localiza el repositorio
-desde su carpeta de compilación. Si faltan los servicios publicados, prepara las
-fuentes locales y publica automáticamente las APIs de Evaluaciones, Decisiones y
-Web III al pulsar **Iniciar sistema** o **Abrir panel**. Las acciones exclusivas de
-Web III solo preparan su propia API.
-La primera compilación requiere SDK .NET 10 y acceso a NuGet si faltan dependencias.
-Los siguientes arranques reutilizan las APIs mientras no cambien sus fuentes.
+desde su carpeta de compilación. **Iniciar sistema** y **Abrir panel** preparan
+los servicios IoT y Operación S2. La primera compilación requiere SDK .NET 10
+y acceso a NuGet si faltan dependencias.
 
 ## Datos de práctica de Proyecto de Sistemas
 
@@ -32,16 +29,13 @@ En **2. Pruebas y práctica**, elige el conjunto de la demostración:
   dos botones identifican sus conteos como `DEMO_VIDEO`.
 - **Eliminar datos** restablece Proyecto de Sistemas en una sola acción. Vacía
   conteos, inventario, estados, configuraciones del panel, planes, decisiones y
-  bitácoras del banco. Conserva Web III, las cuentas, los ajustes de la PC y los
+  bitácoras del banco. Conserva las cuentas, los ajustes de la PC y los
   archivos originales. El emulador espera la carga de práctica o la activación
   del Arduino.
 
-Las instalaciones nuevas y las ya restablecidas guardan las configuraciones de
-Proyecto de Sistemas en `CYSA_Proyecto`. Los registros de la base anteriormente
-compartida siguen disponibles en Web III. El arranque de Web III aplica sus
-migraciones y prepara su semilla igual que antes.
-No requiere Docker, Python, cámara ni YOLO para Web III.
-
+En **Práctica → SQL Server** puedes probar y cambiar la instancia local de
+`CYSA_Control_S2`. El primer arranque importa la configuración y bitácora del
+proyecto desde la base anterior, cuando existe. Las bases de origen se conservan.
 Al cerrar o pulsar **Detener sistema**, se detienen los procesos locales del lanzador.
 Solo se intenta detener el proyecto Docker si se intentó iniciar el flujo IoT en esa
 sesión. Una configuración de una sesión anterior no obliga a consultar Docker.
@@ -106,7 +100,7 @@ En una PC ya configurada, abrir CYSA inicia automáticamente el monitoreo IoT,
 las APIs de gestión, el banco S2 y su controlador con MMU simulado. **Iniciar
 sistema** reintenta el arranque completo y **Abrir panel** también comprueba e
 inicia los servicios antes de abrir el navegador. Los botones del panel reciben
-las direcciones locales de Web III y S2; no es necesario iniciar Swagger aparte.
+la dirección local de Operación S2.
 El arranque prepara las dependencias S2, la clave de despacho y MFA OTP de
 Keycloak, conservando claves existentes. El ingreso y las consultas usan usuario
 y contraseña. El usuario enrola su autenticador con el QR en su primera acción
@@ -121,34 +115,23 @@ se inicia explícitamente; el arranque automático nunca abre un puerto serial.
 Los accesos a módulos consultan la configuración de la instalación al pulsarlos;
 no utilizan un puerto alternativo fijo si falta información. Antes de levantar
 los servicios se publican sus direcciones en `panel/config.json`. Los módulos
-se abren en la misma pestaña y disponen de **Volver al panel general**, también
-en Swagger. El regreso recupera la sesión mediante Keycloak. Las páginas y la
+se abren en la misma pestaña y disponen de **Volver al panel general**. El regreso recupera la sesión mediante Keycloak. Las páginas y la
 configuración local se sirven sin caché para evitar enlaces de una versión anterior.
 
-**Consultar reportes de desempeño** permanece dentro del panel general como
-función futura, sin entrar a `/demo`. Los módulos de configuraciones y S2
+**Consultar reportes de desempeño** permanece dentro del panel general. Los módulos de configuraciones y S2
 recuperan automáticamente la sesión de Keycloak; no requieren otro clic en
 **Iniciar sesión**. Si la sesión venció, Keycloak vuelve a pedir las credenciales.
-El perfil de demostración y la sesión de `/demo` corresponden exclusivamente a
-Web III, no al recorrido de Proyecto de Sistemas.
 
 El lanzador prepara las fuentes en `%LOCALAPPDATA%/CYSA/workspace`. Instala Python por usuario solo si no encuentra Python 3.12; crea un entorno virtual propio. Genera secretos mediante el configurador existente, en un directorio temporal local, y promueve el resultado de forma reanudable. No vuelve a generar credenciales al reintentar ni reiniciar.
 
-Si el puerto guardado de Evaluaciones o Decisiones está ocupado, el lanzador
-elige otro libre y actualiza sus enlaces. Los puertos del panel, identidad y
-MQTT se conservan para reutilizar la instalación.
-
-El nombre del proyecto Compose se deriva de la carpeta de datos del usuario; `docker compose -p` separa los volúmenes y redes. En el primer arranque elige seis puertos disponibles y los guarda. El override publica solo en `127.0.0.1`; OIDC y MQTT se configuran con esos puertos. Se requiere Compose 2.24.4+ por `!override`. Otros proyectos Docker existentes no se detienen ni se eliminan.
-
-Las APIs .NET funcionan como procesos locales con SQLite en el `runtime` del usuario y escuchan en localhost. Se usan sus perfiles de demostración existentes, con MFA simulado, sin modificar las reglas de las APIs ni conectar con controladores reales. Al cerrar, el lanzador detiene sus procesos y su proyecto Compose, conservando los volúmenes.
+El nombre del proyecto Compose se deriva de la carpeta de datos del usuario.
+En el primer arranque se guardan cuatro puertos locales para el panel, Keycloak,
+MQTT y Operación S2. El override publica en `127.0.0.1`. Se requiere Compose
+2.24.4+ por `!override`. El cierre conserva los volúmenes del proyecto.
 
 El acceso **Gestionar configuraciones del corredor** del panel IoT abre
 `/proyecto` con Keycloak real. Consultar no exige OTP; crear, modificar o eliminar
-configuraciones exige administrador con MFA reciente en el servidor. Los datos
-siguen perteneciendo a la base de laboratorio SQL Server, sin cambiar por sí
-solos los parámetros del controlador S2. La demostración `/demo` de Web III
-conserva su acceso independiente y sus tokens simulados no acceden a las rutas
-`/api/proyecto`. **Gestionar planes semafóricos** abre S2, donde el operador
+configuraciones exige administrador con MFA reciente en el servidor. La API guarda el cambio y la auditoría en `CYSA_Control_S2`. **Gestionar planes semafóricos** abre S2, donde el operador
 necesita MFA reciente para autorizar o rechazar. Tras completar MFA se recupera
 el borrador y se solicita confirmar de nuevo; nunca se aplica una decisión
 automáticamente al regresar de Keycloak.

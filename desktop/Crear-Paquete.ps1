@@ -13,17 +13,13 @@ function Invoke-Dotnet([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw 'Falló la publicación .NET.' }
 }
 Invoke-Dotnet @('publish', "$PSScriptRoot\Cysa.Launcher\Cysa.Launcher.csproj", '-c', 'Release', '-o', $package, '--nologo')
-foreach ($api in @('Cysa.Evaluaciones.Api','Cysa.Decisiones.Api','Cysa.Web.Api')) {
-    Invoke-Dotnet @('publish', "$repo\dotnet\src\$api\$api.csproj", '-c','Release','-r','win-x64','--self-contained','true','-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-o',"$package\services\$api",'--nologo')
-}
 $app = Join-Path $package 'app'
 $null = New-Item -ItemType Directory -Force -Path $app
 # Solo fuentes rastreadas y cambios de esta entrega. Nunca copiar el árbol de trabajo entero.
 $tracked = @(& git -C $repo ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo obtener la lista de archivos del repositorio.' }
 $desktop = Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|__pycache__)[\\/]' -and $_.Extension -ne '.pyc' } | ForEach-Object { [IO.Path]::GetRelativePath($repo,$_.FullName).Replace('\','/') }
-$webSources = Get-ChildItem -LiteralPath (Join-Path $repo 'dotnet') -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|runtime)[\\/]' } | ForEach-Object { [IO.Path]::GetRelativePath($repo,$_.FullName).Replace('\','/') }
-$files = @($tracked + $desktop + $webSources + @('tests/test_launcher.py') | Sort-Object -Unique)
+$files = @($tracked + $desktop + @('tests/test_launcher.py') | Sort-Object -Unique)
 foreach ($relative in $files) {
     if ($relative -match '(^|/)(runtime|\.git|\.venv|resultados|respaldos|artifacts|bin|obj|__pycache__|\.launcher-setup)(/|$)' -or $relative -match '(^|/)\.env$' -or $relative -match '\.(key|pem|pt|mp4|avi|dump|tgz|pyc)$') {
         throw "Archivo privado o de ejecución en la lista de empaquetado: $relative"

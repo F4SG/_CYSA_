@@ -14,7 +14,6 @@ internal static class Program
     {
         if (args.Contains("--self-test")) { SelfTest.Run(args.Last()); return; }
         if (args.Length == 3 && args[0] == "--integration-test") { IntegrationTest.Run(args[1], args[2]).GetAwaiter().GetResult(); return; }
-        if (args.Length == 4 && args[0] == "--webiii-startup-test") { WebStartupTest.Run(args[1],args[2],args[3]).GetAwaiter().GetResult(); return; }
         if (args.Length == 4 && args[0] == "--system-startup-test") { SystemStartupTest.Run(args[1],args[2],args[3]).GetAwaiter().GetResult(); return; }
         ApplicationConfiguration.Initialize();
         var root = args.Length == 2 && args[0] == "--data-dir" ? Path.GetFullPath(args[1]) : Instance.Home;
@@ -28,39 +27,20 @@ internal static class Program
 internal sealed record HardwareReport(string Recommended, bool GpuReady, string GpuDevice, string GpuName, double CpuMs, double? GpuMs, bool NvidiaDetected, string Reason);
 internal sealed record SumoScenario(string Executable, string Config, int Expected);
 
-internal sealed record Ports(int Panel, int Identity, int Mqtt, int Evaluation, int Decision, int Web = 15183, int Operation = 15184)
+internal sealed record Ports(int Panel, int Identity, int Mqtt, int Operation = 15184)
 {
-    public int[] All => [Panel, Identity, Mqtt, Evaluation, Decision, Web, Operation];
+    public int[] All => [Panel, Identity, Mqtt, Operation];
     public static Ports Select(Func<int, bool> free)
     {
         for (var offset = 0; offset < 20000; offset += 100)
         {
-            var ports = new Ports(18088 + offset, 18080 + offset, 18883 + offset, 15181 + offset, 15182 + offset, 15183 + offset, 15184 + offset);
+            var ports = new Ports(18088 + offset, 18080 + offset, 18883 + offset, 15184 + offset);
             if (ports.All.All(free)) return ports;
         }
         throw new InvalidOperationException("No se encontró un grupo de puertos libres.");
     }
 
-    public Ports RepairDemoApis(bool moveEvaluation, bool moveDecision, Func<int, bool> free)
-    {
-        var reserved = All.ToHashSet();
-        int Find()
-        {
-            for (var candidate = 15200; candidate < 18000; candidate++)
-                if (!reserved.Contains(candidate) && free(candidate))
-                {
-                    reserved.Add(candidate);
-                    return candidate;
-                }
-            throw new InvalidOperationException("No se encontraron puertos libres para Evaluaciones y Decisiones.");
-        }
 
-        return this with
-        {
-            Evaluation = moveEvaluation ? Find() : Evaluation,
-            Decision = moveDecision ? Find() : Decision
-        };
-    }
 }
 
 internal sealed partial class Instance
@@ -118,32 +98,6 @@ internal sealed partial class Instance
     }
 
     bool OwnsRunningService(string name) => apis.TryGetValue(name, out var child) && !child.HasExited;
-
-    internal async Task RepairDemoPorts()
-    {
-        var before = Ports;
-        var evaluationBusy = !OwnsRunningService("Cysa.Evaluaciones.Api") && !IsFree(before.Evaluation);
-        var decisionBusy = !OwnsRunningService("Cysa.Decisiones.Api") && !IsFree(before.Decision);
-        if (!evaluationBusy && !decisionBusy) return;
-
-        var target = before.RepairDemoApis(evaluationBusy, decisionBusy, IsFree);
-        // Decisiones lee la URL de Evaluaciones al iniciarse.
-        if (evaluationBusy && OwnsRunningService("Cysa.Decisiones.Api"))
-        {
-            var decision = apis["Cysa.Decisiones.Api"];
-            decision.Kill(true);
-            await decision.WaitForExitAsync();
-            decision.Dispose();
-            apis.Remove("Cysa.Decisiones.Api");
-        }
-
-        var config = Path.Combine(Root, "puertos.json");
-        await File.WriteAllTextAsync(config + ".tmp", JsonSerializer.Serialize(target));
-        File.Move(config + ".tmp", config, true);
-        Ports = target;
-        if (evaluationBusy) Write($"El puerto {before.Evaluation} está ocupado. Evaluaciones usará el puerto {target.Evaluation}.");
-        if (decisionBusy) Write($"El puerto {before.Decision} está ocupado. Decisiones usará el puerto {target.Decision}.");
-    }
 
     static string FindDocker()
     {
@@ -269,7 +223,6 @@ internal sealed partial class Instance
     {
         if (!File.Exists(Path.Combine(Root, "configurado")))
         {
-            await IsolateProjectData();
             await KeepControllerIdle();
         }
         Seed();
@@ -315,9 +268,7 @@ internal sealed partial class Instance
         if (!Configured || !File.Exists(Path.Combine(Root, "configurado"))) throw new InvalidOperationException("Pulsa Configurar esta PC para completar la instalación.");
     }
 
-    public Task StartAll() => StartAll(prepareWebIII: true);
-
-    async Task StartAll(bool prepareWebIII)
+    public async Task StartAll()
     {
         RequireConfigured();
         await PreparePanelNavigation();
@@ -325,22 +276,6 @@ internal sealed partial class Instance
         await Compose("up", "-d");
         await EnsureReportsApi();
         await WaitUrl($"http://127.0.0.1:{Ports.Identity}/realms/cysa", 180);
-        await Run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(Repo, "dotnet", "scripts", "Preparar-Demo.ps1"), "-Directorio", Path.Combine(Repo, "dotnet", "runtime")]);
-        const string evaluation = "Cysa.Evaluaciones.Api", decision = "Cysa.Decisiones.Api";
-        var evaluationExe = OwnsRunningService(evaluation) ? null : await EnsureApiExecutable(evaluation);
-        var decisionExe = OwnsRunningService(decision) && evaluationExe is null ? null : await EnsureApiExecutable(decision);
-        await RepairDemoPorts();
-        foreach (var (name, port, executable) in new[] { (evaluation, Ports.Evaluation, evaluationExe), (decision, Ports.Decision, decisionExe) })
-        {
-            if (OwnsRunningService(name)) continue;
-            var exe = executable ?? await EnsureApiExecutable(name);
-            apis[name] = Start(exe, ["--urls", $"http://localhost:{port}"], Path.GetDirectoryName(exe), new() {
-                ["ASPNETCORE_ENVIRONMENT"]="Development", ["Security__Mode"]="Demo",
-                ["Storage__Directory"]=Path.Combine(Repo,"dotnet","runtime"), ["Evaluaciones__BaseUrl"]=$"http://localhost:{Ports.Evaluation}",
-                ["Logging__LogLevel__Default"]="Warning", ["Logging__LogLevel__Microsoft.AspNetCore"]="Warning" });
-        }
-        foreach (var port in new[] { Ports.Panel, Ports.Evaluation, Ports.Decision }) await WaitUrl($"http://127.0.0.1:{port}/health", 90);
-        await StartWebIII(prepareWebIII);
         await StartOperation();
         Write("Sistema listo: monitoreo, módulos de gestión, banco S2 y controlador emulado disponibles. No se actúa sobre semáforos reales.");
     }
@@ -371,7 +306,7 @@ internal sealed partial class Instance
     {
         var path=Path.Combine(Repo,"panel/config.json");
         var config=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(await File.ReadAllTextAsync(path))!;
-        config["webApiBase"]=JsonSerializer.SerializeToElement(WebUrl);
+        config.Remove("webApiBase");
         config["operacionBase"]=JsonSerializer.SerializeToElement(OperationUrl);
         config["panelUrl"]=JsonSerializer.SerializeToElement(PanelUrl+"/");
         config["conteosRevisionUrl"]=JsonSerializer.SerializeToElement("/runtime/conteos.json");
@@ -383,7 +318,7 @@ internal sealed partial class Instance
         {
             var policy = await File.ReadAllTextAsync(Path.Combine(Repo,"identidad/nginx.conf"));
             await File.WriteAllTextAsync(nginx,policy.Replace("http://localhost:8080",IdentityUrl)
-                .Replace("http://localhost:* http://127.0.0.1:*", $"{WebUrl} {OperationUrl}"));
+                .Replace("http://localhost:* http://127.0.0.1:*", OperationUrl));
         }
     }
 
@@ -430,11 +365,10 @@ internal sealed partial class Instance
     {
         RequireConfigured();
         await Compose("ps");
-        foreach(var url in new[]{PanelUrl+"/health",IdentityUrl+"/realms/cysa",$"http://localhost:{Ports.Evaluation}/health",$"http://localhost:{Ports.Decision}/health"})
+        foreach(var url in new[]{PanelUrl+"/health",IdentityUrl+"/realms/cysa"})
             await WaitUrl(url,10);
-        await WaitUrl(WebUrl+"/health", 10);
         await WaitOperationReady();
-        foreach(var url in new[]{PanelUrl+"/api/conteos",OperationUrl+"/api/estados"})
+        foreach(var url in new[]{PanelUrl+"/api/conteos",OperationUrl+"/api/estados",OperationUrl+"/api/proyecto/configuraciones"})
         {
             using var response=await http.GetAsync(url);
             if(response.StatusCode!=HttpStatusCode.Unauthorized)throw new InvalidOperationException("Una consulta protegida no rechazó el acceso sin sesión.");
@@ -452,8 +386,6 @@ internal sealed partial class Instance
         RequireConfigured();
         await StartAll();
         await Run(Venv, ["tools/franco/probar.py"]);
-        await StartAll();
-        await Run(Venv, ["desktop/runtime.py", "demo-test", "--evaluation", $"http://127.0.0.1:{Ports.Evaluation}", "--decision", $"http://127.0.0.1:{Ports.Decision}"]);
         Write("Pruebas terminadas correctamente.");
     }
 
@@ -598,12 +530,7 @@ internal sealed partial class MainForm : Form
         dialog.Controls.Add(new TextBox { Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,Font=new Font("Consolas",11),Text="Estas contraseñas pertenecen solo a esta instalación.\r\nNo compartas capturas ni estos archivos.\r\n\r\n"+string.Join("\r\n\r\n",data.RootElement.EnumerateObject().Select(p=>p.Name+": "+p.Value.GetString())) });
         ApplyControlTheme(dialog); dialog.ShowDialog(this); return Task.CompletedTask;
     }
-    async Task Tokens()
-    {
-        await instance.StartAll();
-        Instance.Open(Path.Combine(instance.Repo,"dotnet","runtime","tokens.json"));
-        MessageBox.Show(this,"Tokens renovados. Copia el token en Authorize de Swagger.\nLa MFA simulada de decisiones dura 5 minutos; los tokens, 30 minutos.","Demostración local");
-    }
+
 }
 
 internal sealed class CameraDialog : Form
@@ -631,43 +558,25 @@ internal static class SelfTest
             var a=Instance.ProjectFor(Path.Combine(root,"usuario a")); var b=Instance.ProjectFor(Path.Combine(root,"usuario b"));
             if (a==b || a!=Instance.ProjectFor(Path.Combine(root,"usuario a"))) throw new Exception("Aislamiento de proyectos incorrecto");
             var ports=Ports.Select(p=>p>19000);
-            if (ports.All.Distinct().Count()!=7 || ports.All.Any(p=>p<=19000)) throw new Exception("Selección de puertos incorrecta");
+            if (ports.All.Distinct().Count()!=4 || ports.All.Any(p=>p<=19000)) throw new Exception("Selección de puertos incorrecta");
             var legacy=JsonSerializer.Deserialize<Ports>("{\"Panel\":18088,\"Identity\":18080,\"Mqtt\":18883,\"Evaluation\":15181,\"Decision\":15182}")!;
-            if(legacy.Web!=15183 || legacy.Operation!=15184)throw new Exception("No se conservó compatibilidad con instalaciones anteriores");
+            if(legacy.Operation!=15184 || legacy.Panel!=18088)throw new Exception("No se conservó compatibilidad con instalaciones anteriores");
             var package=Path.Combine(root,"paquete"); Directory.CreateDirectory(Path.Combine(package,"app","infra"));
             File.WriteAllText(Path.Combine(package,"app","infra","compose.yaml"),"services: {}");
             var instance=new Instance(Path.Combine(root,"usuario"),package); instance.Seed();
-            var oldPorts = instance.Ports;
-            var occupied = new TcpListener(IPAddress.Loopback, oldPorts.Evaluation) { ExclusiveAddressUse = true };
-            occupied.Start();
-            try
+            File.WriteAllText(Path.Combine(instance.Root,"webiii-sql.json"),
+                JsonSerializer.Serialize(new SqlServerOptions(@".\SQLEXPRESS")));
+            if(instance.SqlServerActual()!=@".\SQLEXPRESS")throw new Exception("No se leyó la instancia SQL anterior");
+            instance.GuardarSqlServer(@".\SQLEXPRESS").GetAwaiter().GetResult();
+            if(new Instance(instance.Root,package).SqlServerActual()!=@".\SQLEXPRESS")
+                throw new Exception("No se conservó la instancia SQL local");
+            if(new Instance(Path.Combine(root,"otro usuario sql"),package).SqlServerActual()!="localhost")
+                throw new Exception("La conexión SQL se compartió entre usuarios");
+            foreach(var invalid in new[]{"servidor-remoto","localhost;Database=otra","localhost,1433"})
             {
-                instance.RepairDemoPorts().GetAwaiter().GetResult();
-                var updated = instance.Ports;
-                if (updated.Evaluation == oldPorts.Evaluation || (updated with { Evaluation = oldPorts.Evaluation }) != oldPorts ||
-                    !Instance.IsFree(updated.Evaluation) || new Instance(instance.Root, package).Ports != updated)
-                    throw new Exception("La recuperación de un puerto ocupado no conservó el resto de la instalación.");
-            }
-            finally { occupied.Stop(); }
-            foreach(var server in SqlServerOptions.Instancias)
-                if(!new SqlServerOptions(server).Cadena().Contains("Database=CYSA_WebIII_Demo;Integrated Security=True;"))throw new Exception("La conexión no conserva base y autenticación Windows");
-            foreach(var invalid in new[]{"servidor-remoto", "localhost;Database=otra", "localhost,1433", "localhost;Password=secreto"})
-            {
-                var blocked=false;try{new SqlServerOptions(invalid).Cadena();}catch(InvalidOperationException){blocked=true;}
+                var blocked=false;try{SqlServerOptions.Validar(invalid);}catch(InvalidOperationException){blocked=true;}
                 if(!blocked)throw new Exception("Se aceptó una instancia ajena a la lista local");
             }
-            var externalSql=Environment.GetEnvironmentVariable("CYSA_WEBIII_CONNECTION");
-            try
-            {
-                Environment.SetEnvironmentVariable("CYSA_WEBIII_CONNECTION",null);
-                instance.GuardarSqlServer(@".\SQLEXPRESS").GetAwaiter().GetResult();
-                if(new Instance(instance.Root,package).SqlServerActual()!=@".\SQLEXPRESS")throw new Exception("No se conservó la instancia SQL local");
-                if(new Instance(Path.Combine(root,"otro usuario sql"),package).SqlServerActual()!="localhost")throw new Exception("La conexión SQL se compartió entre usuarios");
-                Environment.SetEnvironmentVariable("CYSA_WEBIII_CONNECTION","configuracion-externa-de-prueba");
-                var blocked=false;try{instance.GuardarSqlServer("localhost").GetAwaiter().GetResult();}catch(InvalidOperationException){blocked=true;}
-                if(!blocked||instance.SqlServerActual()!=@".\SQLEXPRESS")throw new Exception("Se ignoró la prioridad de la configuración externa");
-            }
-            finally{Environment.SetEnvironmentVariable("CYSA_WEBIII_CONNECTION",externalSql);}
             File.WriteAllText(Path.Combine(instance.Repo,"infra",".env"),"TEST=privado");
             instance.Seed();
             if (File.ReadAllText(Path.Combine(instance.Repo,"infra",".env"))!="TEST=privado") throw new Exception("Se alteró estado privado");
@@ -687,22 +596,18 @@ internal static class SelfTest
             if (!rejected) throw new Exception("No se rechazó un paquete con secretos");
             var sources=Path.Combine(root,"fuentes");
             var sourceBin=Path.Combine(sources,"desktop","Cysa.Launcher","bin","Debug","net10.0-windows","win-x64");
-            Directory.CreateDirectory(sourceBin);Directory.CreateDirectory(Path.Combine(sources,"dotnet","src","Cysa.Web.Api"));Directory.CreateDirectory(Path.Combine(sources,"infra"));
+            Directory.CreateDirectory(sourceBin);Directory.CreateDirectory(Path.Combine(sources,"operacion"));Directory.CreateDirectory(Path.Combine(sources,"infra"));
             File.WriteAllText(Path.Combine(sources,"desktop","Cysa.Launcher","Cysa.Launcher.csproj"),"<Project />");
-            File.WriteAllText(Path.Combine(sources,"dotnet","src","Cysa.Web.Api","Cysa.Web.Api.csproj"),"<Project />");
+            File.WriteAllText(Path.Combine(sources,"operacion","servidor.py"),"# Fuente de Operación S2");
             File.WriteAllText(Path.Combine(sources,"infra","compose.yaml"),"services: {}");
             File.WriteAllText(Path.Combine(sources,"infra",".env"),"NO_COPIAR=privado");
             File.WriteAllText(Path.Combine(sources,"infra",".env.example"),"EJEMPLO=sin-secretos");
-            Directory.CreateDirectory(Path.Combine(sources,"dotnet","runtime"));File.WriteAllText(Path.Combine(sources,"dotnet","runtime","token.json"),"privado");
+            Directory.CreateDirectory(Path.Combine(sources,"operacion","runtime"));File.WriteAllText(Path.Combine(sources,"operacion","runtime","token.json"),"privado");
             File.WriteAllText(Path.Combine(sourceBin,"secreto.key"),"privado");
             var sourceInstance=new Instance(Path.Combine(root,"usuario fuentes"),sourceBin);sourceInstance.Seed();
             if(sourceInstance.SourceRoot!=sources || !File.Exists(Path.Combine(sourceInstance.Repo,"infra",".env.example")))throw new Exception("No se preparó una ejecución desde fuentes");
-            if(File.Exists(Path.Combine(sourceInstance.Repo,"infra",".env")) || Directory.Exists(Path.Combine(sourceInstance.Repo,"desktop","Cysa.Launcher","bin")) || Directory.Exists(Path.Combine(sourceInstance.Repo,"dotnet","runtime")))throw new Exception("Se copió estado privado desde las fuentes");
-            var fingerprint=SourceLayout.WebFingerprint(sources);File.WriteAllText(Path.Combine(sourceBin,"irrelevante.txt"),"compilación");
-            if(SourceLayout.WebFingerprint(sources)!=fingerprint)throw new Exception("Una compilación invalidó la caché de fuentes");
-            File.WriteAllText(Path.Combine(sources,"dotnet","src","Cysa.Web.Api","Cambio.cs"),"// fuente nueva");
-            if(SourceLayout.WebFingerprint(sources)==fingerprint)throw new Exception("Un cambio fuente no invalidó la caché");
-            File.WriteAllText(output,"PASS: proyectos independientes, puertos libres, estado conservado, modo CPU/GPU por usuario, rechazo de secretos, conexión SQL local por usuario, prioridad de configuración externa y cierre sin Docker con configuración previa; detención IoT, daemon no disponible y reintentos verificados.");
+            if(File.Exists(Path.Combine(sourceInstance.Repo,"infra",".env")) || Directory.Exists(Path.Combine(sourceInstance.Repo,"desktop","Cysa.Launcher","bin")) || Directory.Exists(Path.Combine(sourceInstance.Repo,"operacion","runtime")))throw new Exception("Se copió estado privado desde las fuentes");
+            File.WriteAllText(output,"PASS: proyectos independientes, puertos libres, estado conservado, modo CPU/GPU por usuario, rechazo de secretos, conexión SQL local por usuario, compatibilidad de configuración anterior y cierre sin Docker con configuración previa; detención IoT, daemon no disponible y reintentos verificados.");
         }
         finally { Directory.Delete(root,true); }
     }
@@ -724,7 +629,7 @@ internal static class IntegrationTest
             await instance.Verify();
             var restartedSecrets = SHA256.HashData(File.ReadAllBytes(Path.Combine(instance.Repo,"infra",".env")));
             if (!secrets.SequenceEqual(restartedSecrets)) throw new Exception("Las credenciales cambiaron al reiniciar");
-            File.WriteAllText(report,"PASS: instalación nueva, acceso por roles, MQTT/TLS/BD/API, pruebas Python y .NET HTTP, reinicio sin rotar secretos. Proyecto: "+instance.Project);
+            File.WriteAllText(report,"PASS: instalación nueva, acceso por roles, MQTT/TLS/BD/API, pruebas Python y HTTP, reinicio sin rotar secretos. Proyecto: "+instance.Project);
         }
         catch (Exception error) { File.WriteAllText(report,"FAIL: "+error.Message); Environment.ExitCode=1; }
         finally { await instance.StopAll(); }

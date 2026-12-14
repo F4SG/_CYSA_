@@ -2,7 +2,7 @@ import * as oidc from './oidc.js';
 import {projectRequest, rememberDraft, rowCells, emptyRow, setStatus} from './project-api.js';
 
 const $ = id => document.getElementById(id);
-const resource = (path, options) => projectRequest('webApiBase', '/api/proyecto/' + path, options);
+const resource = (path, options) => projectRequest('operacionBase', '/api/proyecto/' + path, options);
 const pageSize = 15;
 const date = value => value ? new Date(value).toLocaleString('es') : '—';
 const localInput = value => {

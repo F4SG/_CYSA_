@@ -18,13 +18,13 @@ test('las direcciones antiguas abren la vista que corresponde', () => {
 });
 
 test('los módulos consultan los puertos configurados', () => {
-    const config = {webApiBase: 'http://localhost:25183/', operacionBase: 'http://localhost:25184'};
-    assert.equal(serviceUrl(config, 'webApiBase', '/api/proyecto/configuraciones'), 'http://localhost:25183/api/proyecto/configuraciones');
+    const config = {operacionBase: 'http://localhost:25184'};
+    assert.equal(serviceUrl(config, 'operacionBase', '/api/proyecto/configuraciones'), 'http://localhost:25184/api/proyecto/configuraciones');
     assert.equal(serviceUrl(config, 'operacionBase', '/api/operacion/planes'), 'http://localhost:25184/api/operacion/planes');
 });
 
 test('se rechazan direcciones incompletas o ajenas a la instalación local', () => {
-    assert.throws(() => serviceUrl({}, 'webApiBase', '/api/proyecto/configuraciones'), /no está preparado/);
+    assert.throws(() => serviceUrl({}, 'operacionBase', '/api/proyecto/configuraciones'), /no está preparado/);
     for (const value of ['https://example.com', 'javascript:alert(1)', 'http://usuario:clave@localhost:15184', 'http://localhost:15184/otro']) {
         assert.throws(() => serviceUrl({operacionBase: value}, 'operacionBase', '/api/estados'), /no es válida/);
     }
