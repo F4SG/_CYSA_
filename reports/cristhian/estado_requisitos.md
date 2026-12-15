@@ -1,5 +1,7 @@
 # Estado de los requisitos base y seguimiento
 
+> **Nota histórica (Sprint 1):** Este archivo conserva el seguimiento temprano de las iteraciones 1–4. Para el estado final y las evidencias de cierre (Sprints 1 a 3), consultar [README.md](../../README.md) y [evidencias_defensa/](../../evidencias_defensa/).
+
 | Código | Preparado / probado | Pendiente |
 |---|---|---|
 | RF-03 | Detector/tracker/YAML/MQTT y geometría preparados; lógica de cruce probada sintéticamente. | GPU/cámara/tráfico, mapeo de micro y medición ≤10 % por clase/carril. |

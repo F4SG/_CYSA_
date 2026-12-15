@@ -1,0 +1,212 @@
+{
+  "fecha_ejecucion": "2026-12-14T21:29:38-04:00",
+  "semilla_sumo": 42,
+  "interseccion": "DEMO_INT_01",
+  "plan_fijo_referencia": {
+    "plan_id": "DEMO_FIJO",
+    "interseccion": "DEMO_INT_01",
+    "prueba": true,
+    "modo": "fijo",
+    "primero": "NS",
+    "verdes": {
+      "NS": 30,
+      "EO": 30
+    },
+    "geometria_m": {
+      "NS": 6.0,
+      "EO": 6.0
+    },
+    "version": 2
+  },
+  "escenario_webster_aprobado": {
+    "plan_calculado": {
+      "plan_id": "OP_b55c13a5acd61b36",
+      "interseccion": "DEMO_INT_01",
+      "prueba": true,
+      "modo": "webster",
+      "primero": "NS",
+      "verdes": {
+        "NS": 17.23,
+        "EO": 12.77
+      },
+      "tiempos": {
+        "verde_min_s": 10,
+        "verde_max_s": 90,
+        "ambar_s": 3,
+        "todo_rojo_s": 2
+      },
+      "geometria_m": {
+        "NS": 6.0,
+        "EO": 6.0
+      },
+      "metodo": "Webster",
+      "version": 2,
+      "grupo_prioridad": null
+    },
+    "evaluacion_sumo": {
+      "aprobada": true,
+      "motivos": [],
+      "referencia": {
+        "N": 17.62181818181818,
+        "resto": 17.91340909090909,
+        "total": 17.261438356164383,
+        "micro": 11.114285714285714,
+        "S": 15.722249999999999,
+        "E": 18.826969696969694,
+        "W": 17.056206896551725
+      },
+      "candidato": {
+        "E": 14.071515151515152,
+        "resto": 14.873636363636363,
+        "total": 14.736849315068493,
+        "W": 15.591724137931035,
+        "micro": 13.447142857142856,
+        "N": 14.167727272727273,
+        "S": 15.291999999999998
+      },
+      "mejora_porcentaje": 14.625600653924138,
+      "vehiculos": 146,
+      "semilla": 42,
+      "duracion_s": 1200.0,
+      "sumo_real": true,
+      "huella_plan": "904ae054495938cdb90acba69ad97d012b6e32071d6e29404d279945d2e91eb9",
+      "minimo_peatonal": 11.666666666666666,
+      "cruce_peatonal_sumo": true,
+      "prioridad_emergencia": null
+    }
+  },
+  "escenario_rechazo_15pct": {
+    "plan_calculado": {
+      "plan_id": "OP_a2fccca11a6bfc8b",
+      "interseccion": "DEMO_INT_01",
+      "prueba": true,
+      "modo": "webster",
+      "primero": "NS",
+      "verdes": {
+        "NS": 33.961,
+        "EO": 11.085
+      },
+      "tiempos": {
+        "verde_min_s": 10,
+        "verde_max_s": 90,
+        "ambar_s": 3,
+        "todo_rojo_s": 2
+      },
+      "geometria_m": {
+        "NS": 6.0,
+        "EO": 6.0
+      },
+      "metodo": "Webster",
+      "version": 2,
+      "grupo_prioridad": null
+    },
+    "evaluacion_sumo": {
+      "aprobada": false,
+      "motivos": [
+        "Aumento superior al 15 % en E",
+        "Aumento superior al 15 % en W"
+      ],
+      "referencia": {
+        "N": 36.147866666666665,
+        "resto": 26.93362573099415,
+        "total": 26.79116402116402,
+        "micro": 25.43777777777778,
+        "S": 21.665454545454548,
+        "E": 19.81230769230769,
+        "W": 18.518181818181816
+      },
+      "candidato": {
+        "N": 11.8492,
+        "resto": 15.031403508771929,
+        "total": 15.13037037037037,
+        "micro": 16.070555555555554,
+        "S": 10.881363636363636,
+        "E": 25.69884615384615,
+        "W": 26.57318181818182
+      },
+      "mejora_porcentaje": 43.52477421877622,
+      "vehiculos": 189,
+      "semilla": 42,
+      "duracion_s": 1200.0,
+      "sumo_real": true,
+      "huella_plan": "b0be12f1be7ceb5bb49ed521d4c20898b6f8d6e69f8e6989846abfd63dd723de",
+      "minimo_peatonal": 11.666666666666666,
+      "cruce_peatonal_sumo": true,
+      "prioridad_emergencia": null
+    }
+  },
+  "escenario_emergencia_sumo": {
+    "plan_calculado": {
+      "plan_id": "OP_271d09b26167a24e",
+      "interseccion": "DEMO_INT_01",
+      "prueba": true,
+      "modo": "emergencia",
+      "primero": "NS",
+      "verdes": {
+        "NS": 17.23,
+        "EO": 12.77
+      },
+      "tiempos": {
+        "verde_min_s": 10,
+        "verde_max_s": 90,
+        "ambar_s": 3,
+        "todo_rojo_s": 2
+      },
+      "geometria_m": {
+        "NS": 6.0,
+        "EO": 6.0
+      },
+      "metodo": "Webster",
+      "version": 2,
+      "grupo_prioridad": "NS"
+    },
+    "evaluacion_sumo": {
+      "aprobada": false,
+      "motivos": [
+        "Aumento superior al 15 % en N",
+        "Aumento superior al 15 % en W"
+      ],
+      "referencia": {
+        "N": 17.62181818181818,
+        "resto": 17.91340909090909,
+        "total": 17.261438356164383,
+        "micro": 11.114285714285714,
+        "S": 15.722249999999999,
+        "E": 18.826969696969694,
+        "W": 17.056206896551725
+      },
+      "candidato": {
+        "N": 20.50227272727273,
+        "resto": 20.69189393939394,
+        "total": 20.323287671232876,
+        "micro": 16.847857142857144,
+        "S": 16.95625,
+        "E": 21.181515151515153,
+        "W": 23.719310344827587
+      },
+      "mejora_porcentaje": -17.738089097164075,
+      "vehiculos": 146,
+      "semilla": 42,
+      "duracion_s": 1200.0,
+      "sumo_real": true,
+      "huella_plan": "fd832cbcc6164b4f0cd823793f91915d0da0ebe8a059ab89ed3710b7d8d4c914",
+      "minimo_peatonal": 11.666666666666666,
+      "cruce_peatonal_sumo": true,
+      "prioridad_emergencia": {
+        "plan_previo": "DEMO_FIJO",
+        "sin_despeje": {
+          "evento_s": 29.5,
+          "verde_s": 34.5,
+          "demora_s": 5.0,
+          "retorno_s": 56.73
+        },
+        "con_despeje": {
+          "evento_s": 76.0,
+          "verde_s": 83.667,
+          "demora_s": 7.667,
+          "retorno_s": 105.897
+        }
+      }
+    }
+  }
+}

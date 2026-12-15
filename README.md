@@ -1,6 +1,6 @@
 # CYSA
 
-## Flujo de prueba del piloto hasta el sprint 2
+## Flujo de prueba del piloto (Sprints 1 a 3)
 
 | Paso | Acción | Resultado que hay que observar |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ conectado por COM3.
 | Confirmación y consulta | Vista **Gestionar planes semafóricos** con evidencia, fase y estado reportados; recibo de aplicación y auditoría guardados en SQL Server. |
 | Emergencia simulada | SUMO registra el aviso al segundo cruce, la prioridad y el retorno al plan fijo. Los micros se cuentan como tráfico normal. |
 
-Los [pendientes del Sprint 2](#pendientes-del-sprint-2) están al final de este README.
+El cierre de integración y las evidencias verificadas están en [Sprint 3 — integración y cierre](#sprint-3--integración-evidencias-y-cierre) al final de este README.
 
 Consultar la [guía base del controlador](controlador/README.md), la
 [integración paso a paso](controlador/INTEGRACION.md) y los
@@ -418,17 +418,16 @@ Equipo: **Franco, Cristhian, Leonardo y Fabrizio**.
 | Observer | Comportamiento | El detector publica por MQTT y el consumidor se suscribe a los tópicos de conteos y estado. |
 | State | Comportamiento | El [controlador emulado](controlador/README.md) cambia entre `CENTRO`, `LOCAL_SEGURO` (RF-06) e `INTERMITENTE`; cada modo decide qué hacer con los latidos y las fallas del MMU. |
 
-Además usamos **Publish–Subscribe mediante MQTT** para distribuir eventos; está relacionado con Observer, pero no es un Observer local clásico. Command tiene una prueba de concepto para RF-02 y RF-16 en [`casos_comportamiento`](casos_comportamiento/README.md).
+Además usamos **Publish–Subscribe mediante MQTT** para distribuir eventos; está relacionado con Observer, pero no es un Observer local clásico. Command tiene una prueba de concepto para RF-02 y RF-12 en [`casos_comportamiento`](casos_comportamiento/README.md).
 
-### Pendientes del Sprint 2
+### Sprint 3 — integración, evidencias y cierre
 
-- **Configurar OTP en cada instalación:** habilitar y enrolar el autenticador del
-  operador antes de autorizar planes. La prueba integrada con OTP real ya se
-  realizó en el entorno aislado.
-- **Completar RF-03:** verificar la calibración y comparar el total automático con un conteo humano independiente por carril. Las emergencias del piloto se prueban mediante eventos predefinidos en SUMO.
-- **Preparar el equipo para las pruebas:** descargar el ZIP no instala los
-  servicios, no configura las cuentas ni programa la placa automáticamente.
-  Seguir la [guía de integración](controlador/INTEGRACION.md).
+El piloto integra los cuatro módulos (detección con video, monitoreo IoT, evaluación Webster/emergencia en Eclipse SUMO y controlador emulado con Arduino MMU) con las siguientes evidencias documentadas en el repositorio:
+
+- **Conteo vehicular en video real (`RF-03`):** [evidencia de conteo en video](docs/cristhian/evidencia_conteo_video.md) (10:49 min en Santa Cruz: `+1,5 %` con línea simple y `0,0 %` — 194 de 194 — con zona de 4 esquinas, dentro del límite `≤ 20 %`).
+- **Comparativa Plan Fijo vs Webster, regla `> 15 %` y emergencia (`RF-05`, `RF-07`, `RF-09`):** [evidencia comparativa en Eclipse SUMO 1.27.0](evidencias_defensa/evidencia_rf07_webster_sumo.md) (semilla `42`, cruce peatonal activo: plan Webster `17,23 / 12,77 s` reduce la demora media en `+14,63 %` mejorando los cuatro accesos; bloqueo automático verificado en escenario asimétrico `> 15 %`; prioridad de emergencia verificada con y sin despeje peatonal).
+- **Monitoreo continuo de 5 minutos y respaldo local autónomo (`RF-04`, `RF-06`):** [evidencia de corrida continua de 5 min](evidencias_defensa/evidencia_rf04_controlador_5min.md) y serie completa en [CSV](evidencias_defensa/evidencia_rf04_controlador_5min.csv) (`300,05 s`, 47 reportes de estado, intervalo máximo `10,05 s ≤ 30 s`, transición a `LOCAL_SEGURO` tras corte `> 60 s` y retorno automático a `CENTRO`).
+- **Seguridad y despliegue local (`RF-12`, `RNF-01`, `RNF-03`):** MQTT únicamente sobre TLS 1.2+ (puerto `8883`), Keycloak con OTP/MFA reciente (`≤ 5 min`) para acciones críticas y descarte inmediato de fotogramas. En cada PC nueva se requiere ejecutar la [guía de integración](controlador/INTEGRACION.md) para generar credenciales, levantar Docker/SQL Server y enrolar OTP.
 
 ## Casos de uso
 

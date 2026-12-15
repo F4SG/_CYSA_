@@ -1,0 +1,118 @@
+{
+  "inicio_local": "2026-12-14T21:29:35-04:00",
+  "fin_local": "2026-12-14T21:34:35-04:00",
+  "duracion_real_s": 300.047,
+  "total_reportes": 47,
+  "intervalo_max_s": 10.047,
+  "intervalo_promedio_s": 6.429,
+  "cumple_rf04_intervalo_30s": true,
+  "cumple_rf06_local_seguro": true,
+  "modos_vistos": [
+    "CENTRO",
+    "LOCAL_SEGURO"
+  ],
+  "planes_vistos": [
+    "DEMO_FIJO",
+    "LOCAL_SEGURO"
+  ],
+  "fases_vistas": [
+    "F1_NS_AMBAR",
+    "F1_NS_VERDE",
+    "F1_TODO_ROJO",
+    "F2_EO_AMBAR",
+    "F2_EO_VERDE",
+    "F2_TODO_ROJO",
+    "L1_NS_AMBAR",
+    "L1_NS_VERDE",
+    "L1_TODO_ROJO",
+    "PEATON_CRUCE",
+    "PEATON_DESPEJE",
+    "PEATON_TODO_ROJO"
+  ],
+  "transiciones_modo_plan": [
+    {
+      "n": 1,
+      "mensaje_id": "066eb408-e8f5-4afa-89c4-a5d1f53c09b6",
+      "timestamp_local": "2026-12-14T21:29:35.099-04:00",
+      "timestamp_utc": "2026-12-15T01:29:35.099857Z",
+      "t_s": 0.0,
+      "delta_s": 0.0,
+      "interseccion": "DEMO_INT_01",
+      "modo": "CENTRO",
+      "estado_controlador": "conectado",
+      "plan_activo": "LOCAL_SEGURO",
+      "fase_actual": "L1_NS_VERDE",
+      "prueba": true
+    },
+    {
+      "n": 6,
+      "mensaje_id": "0ce6fa2f-0560-4fdd-8498-99c06963438f",
+      "timestamp_local": "2026-12-14T21:30:06.113-04:00",
+      "timestamp_utc": "2026-12-15T01:30:06.113072Z",
+      "t_s": 31.015,
+      "delta_s": 3.015,
+      "interseccion": "DEMO_INT_01",
+      "modo": "CENTRO",
+      "estado_controlador": "conectado",
+      "plan_activo": "DEMO_FIJO",
+      "fase_actual": "F1_NS_VERDE",
+      "prueba": true
+    },
+    {
+      "n": 23,
+      "mensaje_id": "7ad8b41b-c49e-404e-a77b-1ac84b23e14c",
+      "timestamp_local": "2026-12-14T21:32:00.406-04:00",
+      "timestamp_utc": "2026-12-15T01:32:00.406015Z",
+      "t_s": 145.312,
+      "delta_s": 0.609,
+      "interseccion": "DEMO_INT_01",
+      "modo": "LOCAL_SEGURO",
+      "estado_controlador": "desconectado",
+      "plan_activo": "DEMO_FIJO",
+      "fase_actual": "F1_NS_AMBAR",
+      "prueba": true
+    },
+    {
+      "n": 25,
+      "mensaje_id": "f109138c-778f-4761-b954-edcdea1f167f",
+      "timestamp_local": "2026-12-14T21:32:04.819-04:00",
+      "timestamp_utc": "2026-12-15T01:32:04.819518Z",
+      "t_s": 149.718,
+      "delta_s": 2.0,
+      "interseccion": "DEMO_INT_01",
+      "modo": "LOCAL_SEGURO",
+      "estado_controlador": "desconectado",
+      "plan_activo": "LOCAL_SEGURO",
+      "fase_actual": "L1_NS_VERDE",
+      "prueba": true
+    },
+    {
+      "n": 30,
+      "mensaje_id": "752d8701-b4c0-4265-b78b-32994e32ffcc",
+      "timestamp_local": "2026-12-14T21:32:35.124-04:00",
+      "timestamp_utc": "2026-12-15T01:32:35.124376Z",
+      "t_s": 180.031,
+      "delta_s": 2.313,
+      "interseccion": "DEMO_INT_01",
+      "modo": "CENTRO",
+      "estado_controlador": "conectado",
+      "plan_activo": "LOCAL_SEGURO",
+      "fase_actual": "L1_TODO_ROJO",
+      "prueba": true
+    },
+    {
+      "n": 31,
+      "mensaje_id": "5926696e-a262-4428-8947-1adc7c00aa4b",
+      "timestamp_local": "2026-12-14T21:32:35.826-04:00",
+      "timestamp_utc": "2026-12-15T01:32:35.826711Z",
+      "t_s": 180.734,
+      "delta_s": 0.703,
+      "interseccion": "DEMO_INT_01",
+      "modo": "CENTRO",
+      "estado_controlador": "conectado",
+      "plan_activo": "DEMO_FIJO",
+      "fase_actual": "F1_NS_VERDE",
+      "prueba": true
+    }
+  ]
+}

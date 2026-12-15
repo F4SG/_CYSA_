@@ -1,4 +1,6 @@
 # Propuesta de reglas de simulación y autorización
+
+> **Nota histórica (Sprint 1):** Este borrador corresponde a las iteraciones 1–4. Las reglas definitivas de simulación, rechazo `> 15 %`, Webster y autorización con MFA quedaron implementadas en `operacion/planes.py`, `operacion/simular.py` y `operacion/api.py` (ver [evidencia_rf07_webster_sumo.md](../../evidencias_defensa/evidencia_rf07_webster_sumo.md)).
 Estado: BORRADOR, pendiente de revisión del equipo y aprobación docente.
 Responsable de preparación: Leonardo. Alcance: iteraciones 1–4 de S1.
 
