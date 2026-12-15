@@ -1,18 +1,27 @@
 import {emptyRow, rowCells, setStatus} from './project-api.js';
+import {exportCountWorkbook} from './reporte-excel.js';
 
 const $ = id => document.getElementById(id);
 const labels = {operacion: 'Operación', validacion: 'Validación'};
+const headings = ['Contexto', 'Intersección', 'Acceso', 'Carril', 'Autos', 'Motos', 'Micros', 'Total'];
 const number = new Intl.NumberFormat('es');
 const metrics = row => [row.autos, row.motos, row.micros, row.total];
 const columns = row => [labels[row.prueba ? 'validacion' : 'operacion'], row.interseccion, row.acceso, row.carril];
+const detailRow = row => [...columns(row), ...metrics(row)];
+const summaryRows = (report, context) => (context === 'todos' ? Object.keys(labels) : [context])
+    .map(key => [labels[key], ...metrics(report.resumen[key])]);
 let read;
 let current;
 let loading = false;
 
+function setDownloads(enabled) {
+    $('reportCsv').disabled = $('reportExcel').disabled = !enabled;
+}
+
 function clearReport() {
     current = null;
     $('reportResults').hidden = true;
-    $('reportCsv').disabled = true;
+    setDownloads(false);
     setStatus($('reportStatus'));
 }
 
@@ -35,14 +44,13 @@ function render(report, context, intersection) {
     if (intersection) options.add(intersection);
     select.replaceChildren(new Option('Todas', ''), ...[...options].sort().map(id => new Option(id, id)));
     select.value = intersection;
-    const contexts = context === 'todos' ? Object.keys(labels) : [context];
-    $('reportSummary').replaceChildren(...contexts.map(key =>
-        rowCells([labels[key], ...metrics(report.resumen[key]).map(value => number.format(value))])));
+    $('reportSummary').replaceChildren(...summaryRows(report, context).map(([label, ...values]) =>
+        rowCells([label, ...values.map(value => number.format(value))])));
     const rows = report.items.map(row =>
         rowCells([...columns(row), ...metrics(row).map(value => number.format(value))]));
     $('reportBody').replaceChildren(...(rows.length ? rows : [emptyRow(8, 'Sin conteos para este período y estos filtros.')]));
     $('reportResults').hidden = false;
-    $('reportCsv').disabled = rows.length === 0;
+    setDownloads(rows.length > 0);
 }
 
 export async function loadReports() {
@@ -54,10 +62,12 @@ export async function loadReports() {
     form.disabled = true;
     try {
         const params = query();
+        const context = $('reportContext').value;
+        const intersection = params.get('interseccion') || '';
         setStatus(status, 'Consultando conteos…');
         const report = await read('/reportes/conteos?' + params);
-        render(report, $('reportContext').value, params.get('interseccion') || '');
-        current = report;
+        render(report, context, intersection);
+        current = {report, context, intersection};
         setStatus(status);
         return true;
     } catch (error) {
@@ -75,17 +85,37 @@ function csvCell(value) {
     return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-function downloadReport() {
-    if (!current?.items.length) return;
-    const headings = ['Contexto', 'Intersección', 'Acceso', 'Carril', 'Autos', 'Motos', 'Micros', 'Total', 'Desde UTC', 'Hasta UTC (exclusivo)'];
-    const rows = current.items.map(row => [...columns(row), ...metrics(row), current.desde, current.hasta]);
-    const csv = [headings, ...rows].map(row => row.map(csvCell).join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
+function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'CYSA_Reporte_Conteos.csv';
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadCsv() {
+    if (!current?.report.items.length) return;
+    const {report} = current;
+    const rows = report.items.map(row => [...detailRow(row), report.desde, report.hasta]);
+    const csv = [[...headings, 'Desde UTC', 'Hasta UTC (exclusivo)'], ...rows]
+        .map(row => row.map(csvCell).join(';')).join('\r\n');
+    download(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}), 'CYSA_Reporte_Conteos.csv');
+}
+
+function downloadExcel() {
+    if (!current?.report.items.length) return;
+    const {report, context, intersection} = current;
+    try {
+        const workbook = exportCountWorkbook(headings, report.items.map(detailRow), summaryRows(report, context), {
+            desde: report.desde, hasta: report.hasta, contexto: labels[context] || 'Todos',
+            interseccion: intersection || 'Todas',
+        });
+        download(workbook, 'CYSA_Reporte_Conteos.xlsx');
+        setStatus($('reportStatus'));
+    } catch (error) {
+        setStatus($('reportStatus'), error.message, true);
+    }
 }
 
 export function initReports(api, localDate) {
@@ -98,5 +128,6 @@ export function initReports(api, localDate) {
         event.preventDefault();
         loadReports();
     });
-    $('reportCsv').addEventListener('click', downloadReport);
+    $('reportCsv').addEventListener('click', downloadCsv);
+    $('reportExcel').addEventListener('click', downloadExcel);
 }

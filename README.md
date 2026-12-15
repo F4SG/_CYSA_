@@ -441,7 +441,7 @@ En el lanzador pulsa **Abrir panel** e inicia sesión en Keycloak. Los módulos 
 | Gestionar infraestructura | Menú lateral. | Consulta los activos registrados. El administrador puede registrar, editar y eliminar activos. |
 | Gestionar planes semafóricos | Vista del menú lateral de Proyecto de Sistemas. | El servidor S2 genera y evalúa las propuestas; el operador autoriza o rechaza con MFA reciente. Al volver de MFA se revisa y confirma nuevamente la decisión. |
 | Monitorear operación semafórica | Menú lateral. | Consulta conteos por intersección, acceso y carril. La vista de comunicación muestra la fase, el plan y el último estado. |
-| Consultar reportes de desempeño | Menú lateral de Proyecto de Sistemas, dentro de la misma sesión. | Filtra hasta 31 días por intersección y contexto. Consulta los totales de autos, motos y micros, revisa el desglose por acceso y carril y descarga el mismo resultado en CSV. |
+| Consultar reportes de desempeño | Menú lateral de Proyecto de Sistemas, dentro de la misma sesión. | Filtra hasta 31 días por intersección y contexto. Consulta los totales de autos, motos y micros, revisa el desglose por acceso y carril y descarga el mismo resultado en CSV o en Excel con resumen y filtros. |
 | Cerrar sesión | Barra superior del panel. | Cierra tu sesión de Keycloak. |
 
 Las vistas de configuraciones y planes consultan Operación S2 mediante

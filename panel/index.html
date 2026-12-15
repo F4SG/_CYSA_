@@ -86,7 +86,10 @@
 <section id="reportes" class="card module-card" hidden aria-labelledby="reportsTitle">
   <div class="section-heading">
     <div><h2 id="reportsTitle">Conteos por modo de transporte</h2><p>Usa tu hora local. El reporte incluye los intervalos que empiezan desde la fecha inicial y antes de la fecha final.</p></div>
-    <button id="reportCsv" type="button" disabled>Descargar CSV</button>
+    <div class="module-actions">
+      <button id="reportExcel" type="button" class="primary" disabled>Descargar Excel</button>
+      <button id="reportCsv" type="button" disabled>Descargar CSV</button>
+    </div>
   </div>
   <form id="reportForm">
     <fieldset id="reportFilters" class="filters module-fields" aria-label="Filtros del reporte">
