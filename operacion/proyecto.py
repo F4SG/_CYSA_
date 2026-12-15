@@ -3,7 +3,7 @@
 import argparse
 import json
 import os
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import unquote
@@ -11,6 +11,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.auth import admin_access, read_access
 from .api import exigir_mfa
@@ -102,6 +103,27 @@ class Configuracion(BaseModel):
         return self
 
 
+TextoVersion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class VersionModelo(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    tipo: TextoVersion
+    identificador: TextoVersion
+    descripcion: TextoVersion
+    estado: Literal['registrado', 'activo', 'retirado']
+    activadaUtc: AwareDatetime | None = None
+    prueba: bool = Field(default=True, strict=True)
+
+    @model_validator(mode='after')
+    def validar_activacion(self):
+        if self.estado == 'activo' and self.activadaUtc is None:
+            raise PydanticCustomError('modelo_activacion_requerida', 'Indica cuándo se activó el modelo.')
+        if self.activadaUtc and self.activadaUtc > datetime.now(timezone.utc):
+            raise PydanticCustomError('modelo_activacion_futura', 'La fecha de activación no puede estar en el futuro.')
+        return self
+
+
 def admin_mfa(claims=Depends(admin_access)):
     return exigir_mfa(claims)
 
@@ -113,17 +135,45 @@ def motivo_cambio(valor: Annotated[str | None, Header(alias='X-CYSA-Motivo')] = 
     return motivo
 
 
+def registrar_bitacora(db, tipo, id, actor, operacion, motivo, anterior, posterior):
+    db.execute("""INSERT INTO proyecto_bitacora
+        (usuarioId,operacion,motivo,objetoTipo,objetoId,valorAnterior,valorPosterior,mfaVerificado,prueba)
+        VALUES (?,?,?,?,?,?,?,1,?)""",
+               (actor, operacion, motivo, tipo, str(id),
+                json.dumps(jsonable_encoder(anterior), ensure_ascii=False) if anterior else 'Sin valor anterior',
+                json.dumps(jsonable_encoder(posterior), ensure_ascii=False) if posterior else 'Eliminado',
+                (posterior or anterior)['prueba']))
+
+
 class Configuraciones:
     def listar(self, recurso, pagina, tamano):
         tabla = TABLES[recurso]
+        orden = 'DESC' if recurso == 'versiones-modelo' else 'ASC'
         with connection() as db:
-            return db.execute(f'SELECT * FROM {tabla} ORDER BY id OFFSET ? ROWS FETCH NEXT ? ROWS ONLY',
+            return db.execute(f'SELECT * FROM {tabla} ORDER BY id {orden} OFFSET ? ROWS FETCH NEXT ? ROWS ONLY',
                               ((pagina - 1) * tamano, tamano)).fetchall()
 
     def obtener(self, recurso, id):
         tabla = TABLES[recurso]
         with connection() as db:
             return db.execute(f'SELECT * FROM {tabla} WHERE id=?', (id,)).fetchone()
+
+    def crear_version_modelo(self, entrada, actor, motivo):
+        activada = entrada.activadaUtc
+        if activada is not None:
+            activada = activada.astimezone(timezone.utc).replace(tzinfo=None)
+        with connection() as db:
+            if db.execute("""SELECT TOP 1 id FROM proyecto_versiones_modelo WITH (UPDLOCK,HOLDLOCK)
+                WHERE tipo=? AND identificador=? AND prueba=?""",
+                          (entrada.tipo, entrada.identificador, entrada.prueba)).fetchone():
+                raise HTTPException(409, 'Ya existe una versión con ese tipo e identificador en el mismo contexto.')
+            fila = db.execute("""INSERT INTO proyecto_versiones_modelo
+                (tipo,identificador,descripcion,estado,activadaUtc,prueba)
+                OUTPUT inserted.* VALUES (?,?,?,?,?,?)""",
+                              (entrada.tipo, entrada.identificador, entrada.descripcion,
+                               entrada.estado, activada, entrada.prueba)).fetchone()
+            registrar_bitacora(db, 'VersionModelo', fila['id'], actor, 'crear', motivo, None, fila)
+            return fila
 
     def cambiar(self, id, entrada, actor, motivo):
         with connection() as db:
@@ -164,13 +214,7 @@ class Configuraciones:
                     posterior = db.execute(f'UPDATE proyecto_configuraciones SET {campos}'
                                            ' OUTPUT inserted.* WHERE id=?', (*params, id)).fetchone()
                     operacion = 'actualizar'
-            db.execute("""INSERT INTO proyecto_bitacora
-                (usuarioId,operacion,motivo,objetoTipo,objetoId,valorAnterior,valorPosterior,mfaVerificado,prueba)
-                VALUES (?,?,?,N'ConfigTecnica',?,?,?,1,?)""",
-                       (actor, operacion, motivo, str(id),
-                        json.dumps(jsonable_encoder(anterior), ensure_ascii=False) if anterior else 'Sin valor anterior',
-                        json.dumps(jsonable_encoder(posterior), ensure_ascii=False) if posterior else 'Eliminado',
-                        (posterior or anterior)['prueba']))
+            registrar_bitacora(db, 'ConfigTecnica', id, actor, operacion, motivo, anterior, posterior)
             return posterior
 
 
@@ -196,6 +240,13 @@ def router(store=None):
               motivo=Depends(motivo_cambio), claims=Depends(admin_mfa)):
         fila = store.cambiar(None, entrada, claims['sub'], motivo)
         response.headers['Location'] = f"/api/proyecto/configuraciones/{fila['id']}"
+        return fila
+
+    @r.post('/versiones-modelo', status_code=201)
+    def crear_version_modelo(entrada: VersionModelo, response: Response,
+                            motivo=Depends(motivo_cambio), claims=Depends(admin_mfa)):
+        fila = store.crear_version_modelo(entrada, claims['sub'], motivo)
+        response.headers['Location'] = f"/api/proyecto/versiones-modelo/{fila['id']}"
         return fila
 
     @r.put('/configuraciones/{id}', status_code=204)

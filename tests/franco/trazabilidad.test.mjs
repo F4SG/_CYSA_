@@ -48,6 +48,66 @@ test('la solicitud HTTP conserva motivos con tildes', async () => {
     assert.equal(decodeURIComponent(headers['X-CYSA-Motivo']),'Ajuste de ámbar');
 });
 
+test('Versiones de modelo permite registrar y recuperar el borrador después de MFA', async () => {
+    const elements = new Map();
+    const element = id => {
+        if (!elements.has(id)) elements.set(id, {
+            reset(){}, showModal(){this.open = true;}, close(){this.open = false;},
+            classList:{contains:()=>false}, replaceChildren(){},
+        });
+        return elements.get(id);
+    };
+    const fields = Object.fromEntries(['tipo', 'identificador', 'descripcion', 'estado', 'activadaUtc', 'motivo']
+        .map(name => [name, {value:''}]));
+    fields.prueba = {checked:true};
+    element('modelVersionForm').elements = fields;
+    const tab = {dataset:{configView:'versiones-modelo'}, setAttribute(){}};
+    let admin = false, mfa = false, draft, login, submitted;
+    const scope = {
+        document:{getElementById:element, querySelectorAll:()=>[tab], createElement:()=>({})},
+        oidc:{hasRole:()=>admin, mfaReady:()=>mfa, login:async options=>{login = options;}},
+        projectRequest:async (_, path, options) => {
+            if (options) {
+                submitted = {path, options};
+                return {id:1, ...options.body};
+            }
+            return [];
+        },
+        rememberDraft:(view, data)=>{draft = {view, data};},
+        emptyRow:()=>({}),
+        setStatus:(target, message='')=>{target.textContent = message;},
+    };
+    runInNewContext(codigo.replace(/^import .*;$/gm,'').replace(/^export /gm,''), scope);
+    scope.initConfigurations();
+    await tab.onclick();
+    assert.equal(element('configNew').hidden, true);
+    admin = true;
+    await tab.onclick();
+    assert.equal(element('configNew').hidden, false);
+    assert.equal(element('configNew').textContent, 'Nueva versión');
+    element('configNew').onclick();
+    const values = {tipo:'deteccion', identificador:'yolo26s-v2', descripcion:'Prueba', estado:'registrado', motivo:'Ajuste técnico'};
+    for (const [key, value] of Object.entries(values)) fields[key].value = value;
+    const submit = () => element('modelVersionForm').onsubmit({preventDefault(){}});
+    await submit();
+    assert.equal(login.mfa, true);
+    assert.equal(draft.view, 'configuraciones');
+    assert.equal(draft.data.recurso, 'versiones-modelo');
+    assert.equal(submitted, undefined);
+
+    fields.motivo.value = '';
+    mfa = true;
+    scope.restoreConfiguration(draft.data);
+    assert.equal(fields.motivo.value, 'Ajuste técnico');
+    await submit();
+    assert.equal(submitted.path, '/api/proyecto/versiones-modelo');
+    assert.equal(submitted.options.body.identificador, 'yolo26s-v2');
+    assert.equal(submitted.options.body.activadaUtc, null);
+    assert.equal(submitted.options.motivo, 'Ajuste técnico');
+    assert.equal(element('modelVersionEditor').open, false);
+    assert.match(element('configStatus').textContent, /Versión registrada/);
+});
+
 test('seguimiento distingue validación, rechazo del operador y recibo real', async () => {
     const source = await readFile(resolve(panel, 'planes.js'), 'utf8');
     const fields = new Map();

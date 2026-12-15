@@ -34,7 +34,7 @@
     <button type="button" data-config-view="bitacoras" aria-pressed="false">Bitácora</button>
     <button type="button" data-config-view="versiones-modelo" aria-pressed="false">Versiones de modelo</button>
   </div>
-  <p id="configHelp" class="muted" hidden>Las versiones de modelo están disponibles para consulta.</p>
+  <p id="configHelp" class="muted" hidden>Catálogo de versiones de los modelos. Consulta en Bitácora quién registró cada versión y por qué.</p>
   <p id="configStatus" class="status" role="status"></p>
   <div class="table" tabindex="0" role="region" aria-label="Registros del corredor"><table><thead><tr id="configHead"></tr></thead><tbody id="configBody"></tbody></table></div>
   <div class="table-footer"><span id="configPage">Página 1</span><div class="pagination"><button id="configPrevious" type="button" disabled>Anterior</button><button id="configNext" type="button" disabled>Siguiente</button></div></div>
@@ -156,6 +156,25 @@
     </fieldset>
     <label>Motivo del cambio <input id="configMotivo" required maxlength="240"></label><p id="configEditorStatus" class="status" role="status"></p>
     <div class="form-actions"><button id="configCancel" type="button">Cancelar</button><button id="configSave" type="submit" class="primary">Guardar configuración</button></div>
+  </form>
+</dialog>
+<dialog id="modelVersionEditor" class="modal" aria-labelledby="modelVersionTitle">
+  <h2 id="modelVersionTitle">Nueva versión de modelo</h2>
+  <p class="modal-intro">Registra la versión del modelo y, si ya se activó, la fecha en tu hora local.</p>
+  <form id="modelVersionForm">
+    <fieldset class="user-form module-fields">
+      <label>Tipo<input name="tipo" value="deteccion" maxlength="500" required></label>
+      <label>Identificador<input name="identificador" maxlength="500" required></label>
+      <label>Descripción<input name="descripcion" maxlength="500" required></label>
+      <label>Estado registrado<select name="estado">
+        <option value="registrado">Registrado</option><option value="activo">Activo</option><option value="retirado">Retirado</option>
+      </select></label>
+      <label>Fecha de activación<input name="activadaUtc" type="datetime-local"></label>
+      <label class="module-checkbox"><input name="prueba" type="checkbox" checked> Versión de prueba</label>
+    </fieldset>
+    <label>Motivo del registro<input name="motivo" maxlength="240" required></label>
+    <p id="modelVersionStatus" class="status" role="status"></p>
+    <div class="form-actions"><button id="modelVersionCancel" type="button">Cancelar</button><button id="modelVersionSave" type="submit" class="primary">Registrar versión</button></div>
   </form>
 </dialog>
 <dialog id="planProposal" class="modal evidence-modal" aria-labelledby="planProposalTitle">

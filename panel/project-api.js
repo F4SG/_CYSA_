@@ -28,6 +28,7 @@ export async function projectRequest(service, path, {method = 'GET', body, motiv
         const error = new Error(data?.title || (typeof data?.detail === 'string' ? data.detail : null)
             || (response.status === 403 ? 'Tu sesión no tiene permiso para esta acción.' : `El servicio respondió HTTP ${response.status}.`));
         error.status = response.status;
+        if (response.status === 422 && Array.isArray(data?.detail)) error.validation = data.detail;
         throw error;
     }
     return data;

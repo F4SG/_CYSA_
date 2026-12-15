@@ -4,6 +4,12 @@ import {projectRequest, rememberDraft, rowCells, emptyRow, setStatus} from './pr
 const $ = id => document.getElementById(id);
 const resource = (path, options) => projectRequest('operacionBase', '/api/proyecto/' + path, options);
 const pageSize = 15;
+const modelFieldLabels = {
+    estado: 'Estado',
+    prueba: 'Contexto', tipo: 'Tipo', identificador: 'Identificador', descripcion: 'Descripción',
+    activadaUtc: 'Fecha de activación',
+};
+const modelStates = {registrado: 'Registrado', activo: 'Activo', retirado: 'Retirado'};
 const date = value => value ? new Date(value).toLocaleString('es') : '—';
 const localInput = value => {
     const time = new Date(value);
@@ -24,8 +30,10 @@ const views = {
             item.motivo, item.valorAnterior, item.valorPosterior, item.mfaVerificado ? 'Verificada' : '—'],
     },
     'versiones-modelo': {
-        headings: ['Tipo', 'Identificador', 'Descripción', 'Estado', 'Activación'],
-        cells: item => [item.tipo, item.identificador, item.descripcion, item.estado, date(item.activadaUtc)],
+        headings: ['Tipo', 'Identificador', 'Descripción', 'Estado', 'Activación', 'Contexto'],
+        cells: item => [item.tipo, item.identificador, item.descripcion,
+            Object.hasOwn(modelStates, item.estado) ? modelStates[item.estado] : item.estado,
+            date(item.activadaUtc), item.prueba ? 'Prueba' : 'Operación'],
     },
 };
 let intersections = new Map();
@@ -35,6 +43,26 @@ let generation = 0;
 let loaded = false;
 let action;
 
+function modelVersionError(error) {
+    if (!error.validation?.length) return error.message;
+    const messages = error.validation.map(issue => {
+        const {loc, type, ctx} = issue ?? {};
+        if (type === 'modelo_activacion_requerida') return 'Indica cuándo se activó el modelo.';
+        if (type === 'modelo_activacion_futura') return 'La fecha de activación no puede estar en el futuro.';
+        const name = Array.isArray(loc) ? loc.at(-1) : undefined;
+        if (!Object.hasOwn(modelFieldLabels, name)) return 'Revisa los datos del formulario.';
+        const field = `«${modelFieldLabels[name]}»`;
+        switch (type) {
+            case 'missing':
+            case 'string_too_short': return `Completa el campo ${field}.`;
+            case 'string_too_long': return `El campo ${field} admite hasta ${ctx.max_length} caracteres.`;
+            case 'literal_error': return `Elige una opción válida en ${field}.`;
+            default: return `Revisa el valor de ${field}.`;
+        }
+    });
+    return [...new Set(messages)].join(' ');
+}
+
 export async function loadConfigurations({reloadIntersections = false} = {}) {
     if (reloadIntersections) loaded = false;
     const current = ++generation;
@@ -43,9 +71,11 @@ export async function loadConfigurations({reloadIntersections = false} = {}) {
     const status = $('configStatus');
     const admin = oidc.hasRole('administrador');
     const editable = view === 'configuraciones' && admin;
+    const canRegisterModel = view === 'versiones-modelo' && admin;
     const table = views[view];
     const columns = [...table.headings, ...(editable ? ['Acciones'] : [])];
-    $('configNew').hidden = !editable;
+    $('configNew').hidden = !editable && !canRegisterModel;
+    $('configNew').textContent = canRegisterModel ? 'Nueva versión' : 'Nueva configuración';
     $('configNew').disabled = true;
     $('configPrevious').disabled = $('configNext').disabled = true;
     $('configHelp').hidden = view !== 'versiones-modelo';
@@ -68,7 +98,7 @@ export async function loadConfigurations({reloadIntersections = false} = {}) {
             $('configForm').elements.interseccionId.replaceChildren(...available.map(item => new Option(item.nombre, item.id)));
             loaded = true;
         }
-        $('configNew').disabled = intersections.size === 0;
+        $('configNew').disabled = !canRegisterModel && intersections.size === 0;
         const rows = items.map(item => {
             const row = rowCells(table.cells(item));
             if (editable) {
@@ -119,23 +149,100 @@ function openEditor(draft, restored = false) {
     $('configEditor').showModal();
 }
 
+function selectConfigurationView(view) {
+    selected = view;
+    page = 1;
+    document.querySelectorAll('[data-config-view]').forEach(tab =>
+        tab.setAttribute('aria-pressed', String(tab.dataset.configView === view)));
+    return loadConfigurations();
+}
+
+function openModelVersion(draft) {
+    const form = $('modelVersionForm');
+    const fields = form.elements;
+    form.reset();
+    if (draft) {
+        const {tipo, identificador, descripcion, estado, activadaUtc, prueba} = draft.values;
+        fields.tipo.value = tipo;
+        fields.identificador.value = identificador;
+        fields.descripcion.value = descripcion;
+        fields.estado.value = estado;
+        fields.activadaUtc.value = activadaUtc ? localInput(activadaUtc) : '';
+        fields.prueba.checked = prueba;
+        fields.motivo.value = draft.motivo;
+    }
+    setStatus($('modelVersionStatus'), draft ? 'Revisa los datos y confirma el registro.' : '');
+    $('modelVersionEditor').showModal();
+}
+
+async function saveModelVersion(event) {
+    event.preventDefault();
+    const fields = $('modelVersionForm').elements;
+    const status = $('modelVersionStatus');
+    const save = $('modelVersionSave');
+    const motivo = fields.motivo.value.trim();
+    const activada = fields.activadaUtc.value ? new Date(fields.activadaUtc.value) : null;
+    if (activada && !Number.isFinite(+activada)) {
+        setStatus(status, 'Ingresa una fecha de activación válida.', true);
+        return;
+    }
+    const values = {
+        tipo: fields.tipo.value.trim(), identificador: fields.identificador.value.trim(),
+        descripcion: fields.descripcion.value.trim(), estado: fields.estado.value,
+        activadaUtc: activada?.toISOString() ?? null,
+        prueba: fields.prueba.checked,
+    };
+    for (const field of ['tipo', 'identificador', 'descripcion']) {
+        if (!values[field]) {
+            setStatus(status, `Completa el campo «${modelFieldLabels[field]}».`, true);
+            return;
+        }
+    }
+    if (!motivo) { setStatus(status, 'Escribe el motivo del registro.', true); return; }
+    if (values.estado === 'activo' && !values.activadaUtc) {
+        setStatus(status, 'Indica cuándo se activó el modelo.', true);
+        return;
+    }
+    if (activada && +activada > Date.now()) {
+        setStatus(status, 'La fecha de activación no puede estar en el futuro.', true);
+        return;
+    }
+    setStatus(status);
+    save.disabled = true;
+    try {
+        if (!oidc.mfaReady()) {
+            rememberDraft('configuraciones', {recurso: 'versiones-modelo', values, motivo});
+            await oidc.login({mfa: true});
+            return;
+        }
+        await resource('versiones-modelo', {method: 'POST', body: values, motivo});
+        $('modelVersionEditor').close();
+        await selectConfigurationView('versiones-modelo');
+        if (!$('configStatus').classList.contains('error')) {
+            setStatus($('configStatus'), 'Versión registrada. El cambio quedó en Bitácora.');
+        }
+    } catch (error) { setStatus(status, modelVersionError(error), true); }
+    finally { save.disabled = false; }
+}
+
 export function restoreConfiguration(draft) {
-    if (oidc.hasRole('administrador')) openEditor(draft, true);
+    if (!oidc.hasRole('administrador')) return;
+    if (draft.recurso === 'versiones-modelo') {
+        selectConfigurationView('versiones-modelo');
+        openModelVersion(draft);
+    } else openEditor(draft, true);
 }
 
 export function initConfigurations() {
-    $('configNew').onclick = () => openEditor({method: 'POST'});
+    $('configNew').onclick = () => selected === 'versiones-modelo' ? openModelVersion() : openEditor({method: 'POST'});
     $('configCancel').onclick = () => $('configEditor').close();
+    $('modelVersionCancel').onclick = () => $('modelVersionEditor').close();
+    $('modelVersionForm').onsubmit = saveModelVersion;
     $('configRefresh').onclick = loadConfigurations;
     $('configPrevious').onclick = () => { if (page > 1) { page--; loadConfigurations(); } };
     $('configNext').onclick = () => { page++; loadConfigurations(); };
     document.querySelectorAll('[data-config-view]').forEach(button => {
-        button.onclick = () => {
-            selected = button.dataset.configView;
-            page = 1;
-            document.querySelectorAll('[data-config-view]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
-            loadConfigurations();
-        };
+        button.onclick = () => selectConfigurationView(button.dataset.configView);
     });
     $('configForm').onsubmit = async event => {
         event.preventDefault();
